@@ -1,0 +1,40 @@
+{
+	"name": "BGU SPL Student Workspace",
+	"image": "ghcr.io/bguspl/student-env:latest",
+	"remoteUser": "spl",
+	"features": {
+		"ghcr.io/devcontainers/features/java:1": {
+			"version": "8",
+			"jdkDistro": "tem",
+			"installMaven": "false",
+			"installGradle": "false"
+		}
+	},
+	"remoteEnv": {
+		"JAVA_HOME": "/usr/local/sdkman/candidates/java/current",
+		"PATH": "/usr/local/sdkman/candidates/java/current/bin:${containerEnv:PATH}"
+	},
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				"ms-vscode.cpptools-extension-pack",
+				"vscjava.vscode-java-pack",
+				"ms-python.python",
+				"mtxr.sqltools",
+				"mtxr.sqltools-driver-sqlite",
+				"ms-vsliveshare.vsliveshare"
+			],
+			"settings": {
+				"terminal.integrated.defaultProfile.linux": "bash"
+			}
+		}
+	},
+	"mounts": [
+		"source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=cached"
+	],
+	"workspaceFolder": "/workspace",
+	"postCreateCommand": {
+		"java8": "for f in ~/.profile ~/.bashrc; do grep -q 'candidates/java/current' \"$f\" || printf 'export JAVA_HOME=/usr/local/sdkman/candidates/java/current\\nexport PATH=\"$JAVA_HOME/bin:$PATH\"\\n' >> \"$f\"; done",
+		"welcome": "bash -lc 'if [ -f requirements.txt ]; then pip install -r requirements.txt; fi; echo \"\"; echo \"═══════════════════════════════════════════════════════════\"; echo \"  Welcome to BGU SPL Student Env (v${STUDENT_ENV_VERSION})\"; echo \"═══════════════════════════════════════════════════════════\"; echo \"\"; echo \"Available tools:\"; echo \"  • C/C++: gcc-13, g++-13, clang, cmake, make, gdb, valgrind\"; echo \"  • Java: OpenJDK 8 (Temurin), Maven\"; echo \"  • Python: 3.12\"; echo \"  • SQLite: sqlite3\"; echo \"\"; echo \"✅ Container is ready! Happy coding! 🚀\"; echo \"\"'"
+	}
+}
