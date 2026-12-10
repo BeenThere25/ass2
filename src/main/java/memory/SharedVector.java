@@ -1,12 +1,32 @@
 package memory;
 
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReadWriteLock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
+// Shared Tensors: SharedMatrix and SharedVector
+// Every matrix of the network (X, each Wℓ
+// , bℓ
+// , Zℓ
+// , Aℓ
+// , Gℓ
+// , dWℓ
+// , dbℓ
+// , the block sums and the losses)
 
+// is a SharedMatrix, which manages its data as an array of SharedVector rows. A SharedVector
+// wraps a double[] and a unique long id, taken from a global AtomicLong when the vector is created.
+// Tasks that run at the same time on different workers read and write these vectors. How the vectors
+// are protected is your decision: you may use locks, volatile fields or atomic variables (in these
+// two classes you may use java.util.concurrent.locks and java.util.concurrent.atomic), or
+// no synchronization at all where your design shows that none is needed. Whatever you choose must
+// guarantee that no task reads a value while another task is writing it, and that the
+// shared tensors can never cause a deadlock. The report asks you to explain your choice.
 public class SharedVector {
     private static final AtomicLong NEXT_ID = new AtomicLong();
 
     private final long id = NEXT_ID.getAndIncrement();
     private final double[] vector;
+    private final ReadWriteLock lock = new ReentrantReadWriteLock();
 
     public SharedVector(int length) {
         this.vector = new double[length];
@@ -33,22 +53,26 @@ public class SharedVector {
     }
 
     public void readLock() {
-        throw new UnsupportedOperationException("Not implemented");
+        lock.readLock().lock();
     }
 
     public void readUnlock() {
-        throw new UnsupportedOperationException("Not implemented");
+        lock.readLock().unlock();
     }
 
     public void writeLock() {
-        throw new UnsupportedOperationException("Not implemented");
+        lock.writeLock().lock();
     }
 
     public void writeUnlock() {
-        throw new UnsupportedOperationException("Not implemented");
+        lock.writeLock().unlock();
     }
 
     public double[] toArray() {
-        throw new UnsupportedOperationException("Not implemented");
+        double[] copy = new double[vector.length];
+        for (int i = 0; i < vector.length; i++) {
+            copy[i] = vector[i];
+        }
+        return copy;
     }
 }
