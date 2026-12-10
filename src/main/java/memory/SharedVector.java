@@ -31,10 +31,16 @@ public class SharedVector {
     
 
     public SharedVector(int length) {
+        if (length <= 0) {
+            throw new IllegalArgumentException("Length must be positive");
+        }
         this.vector = new double[length];
     }
 
     public SharedVector(double[] values) {
+        if (values == null || values.length == 0) {
+            throw new IllegalArgumentException("Values array must not be null or empty");
+        }
         this.vector = values.clone();
     }
 

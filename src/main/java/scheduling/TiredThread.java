@@ -3,7 +3,8 @@ package scheduling;
 import java.util.concurrent.atomic.AtomicLong;
 
 public class TiredThread extends Thread implements Comparable<TiredThread> {
-    static final Runnable POISON_PILL = () -> { };
+    static final Runnable POISON_PILL = () -> {
+    };
 
     private final int id;
     private final double fatigueFactor;
@@ -48,11 +49,14 @@ public class TiredThread extends Thread implements Comparable<TiredThread> {
     }
 
     public void newTask(Runnable task) throws InterruptedException {
-        throw new UnsupportedOperationException("Not implemented");
+        busy = true;
+        handoff.put(task);
     }
 
     public void shutdown() throws InterruptedException {
-        throw new UnsupportedOperationException("Not implemented");
+        alive = false;
+        handoff.put(POISON_PILL);
+        join();
     }
 
     @Override
