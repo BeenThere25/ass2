@@ -1,8 +1,7 @@
 package memory;
 
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.locks.ReadWriteLock;
-import java.util.concurrent.locks.ReentrantReadWriteLock;
+
 // Shared Tensors: SharedMatrix and SharedVector
 // Every matrix of the network (X, each Wℓ
 // , bℓ
@@ -26,7 +25,10 @@ public class SharedVector {
 
     private final long id = NEXT_ID.getAndIncrement();
     private final double[] vector;
-    private final ReadWriteLock lock = new ReentrantReadWriteLock();
+    private int readCount = 0;
+    private int writeCount = 0;
+    private int writeRequestCount = 0;
+    
 
     public SharedVector(int length) {
         this.vector = new double[length];
@@ -53,19 +55,41 @@ public class SharedVector {
     }
 
     public void readLock() {
-        lock.readLock().lock();
+        while (writeCount > 0 || writeRequestCount > 0) {
+            try {
+                wait();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        readCount++;
     }
 
     public void readUnlock() {
-        lock.readLock().unlock();
+        readCount--;
+        if (readCount == 0) {
+            notifyAll();
+        }
     }
 
     public void writeLock() {
-        lock.writeLock().lock();
+        writeRequestCount++;
+        while (readCount > 0 || writeCount > 0) {
+            try {
+                wait();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        writeRequestCount--;
+        writeCount++;
     }
 
     public void writeUnlock() {
-        lock.writeLock().unlock();
+        writeCount--;
+        if (writeCount == 0) {
+            notifyAll();
+        }
     }
 
     public double[] toArray() {
@@ -75,4 +99,5 @@ public class SharedVector {
         }
         return copy;
     }
+   
 }

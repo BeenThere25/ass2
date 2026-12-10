@@ -22,19 +22,30 @@ public class SharedMatrix {
     private final SharedVector[] vectors;
 
     public SharedMatrix(int rows, int cols) {
-        throw new UnsupportedOperationException("Not implemented");
+        this.vectors = new SharedVector[rows];
+        for (int i = 0; i < rows; i++) {
+            vectors[i] = new SharedVector(cols);
+        }
     }
 
     public SharedMatrix(double[][] matrix) {
-        throw new UnsupportedOperationException("Not implemented");
+        this.vectors = new SharedVector[matrix.length];
+        for (int i = 0; i < matrix[0].length; i++) {
+            vectors[i] = new SharedVector(matrix[i]);
+        }
     }
 
     public SharedMatrix(SharedVector[] rows) {
-        throw new UnsupportedOperationException("Not implemented");
+        this.vectors = rows.clone();
     }
 
     public SharedVector get(int index) {
-        throw new UnsupportedOperationException("Not implemented");
+        vectors[index].readLock();
+        try {
+            return vectors[index];
+        } finally {
+            vectors[index].readUnlock();
+        }
     }
 
     public int length() {
