@@ -354,9 +354,54 @@ public class ValidatorTest {
     @Tag("E3")
     void testE3Order() throws IOException {
         ObjectNode config = loadBaseJson(Mode.TRAIN);
-        config.put("learningRate","0");
+        config.put("learningRate", "0");
         config.put("epochs", "0");
         Path path = writeTempJson("E3_check_order.json", config);
         assertBadHyperParameter(() -> Validator.validate(path), "learningRate");
+    }
+
+    @Test
+    @Tag("E4")
+    void testLabelsLengthMisMatch() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ArrayNode labels = config.get("labels").deepCopy();
+        labels.add(0);
+        labels.add(1);
+        config.set("labels", labels);
+        Path path = writeTempJson("labels_length_mismatch_E4.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E4", "labels", "labels do not match inputs");
+    }
+
+    @Test
+    @Tag("E4")
+    void testLabelOutOfRange() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ArrayNode layers = (ArrayNode) config.get("layers");
+        JsonNode lastLayer = layers.get(layers.size() - 1);
+        int validRange = lastLayer.get("bias").get(0).size();
+
+        ((ArrayNode) config.get("labels")).set(0, validRange);
+        Path path = writeTempJson("label_out_of_range_E4.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E4", "labels[0]", "bad label");
+    }
+
+    @Test
+    @Tag("E4")
+    void testLabelOutOfRangeOrder() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ArrayNode layers = (ArrayNode) config.get("layers");
+        JsonNode lastLayer = layers.get(layers.size() - 1);
+        int validRange = lastLayer.get("bias").get(0).size();
+
+        ((ArrayNode) config.get("labels")).set(0, validRange);
+        ((ArrayNode) config.get("labels")).set(1, validRange);
+        Path path = writeTempJson("label_out_of_range_E4_order.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E4", "labels[0]", "bad label");
     }
 }
