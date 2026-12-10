@@ -404,4 +404,32 @@ public class ValidatorTest {
         assertSynapseException(() -> Validator.validate(path),
                 "E4", "labels[0]", "bad label");
     }
+
+    @Test
+    @Tag("E5")
+    void testSoftMaxBeforeLastLayer() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ArrayNode layers = (ArrayNode) config.get("layers");
+        int numOfLayers = layers.size();
+        ((ObjectNode) layers.get(numOfLayers - 2)).put("activation", "softmax");
+        Path path = writeTempJson("softmax_before_last_layer_E5.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E5", SynapseException.layerField(numOfLayers - 2, "activation"),
+                "softmax must be the last activation");
+    }
+
+    @Test
+    @Tag("E5")
+    void testSoftMaxIsNotLastLayer() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ArrayNode layers = (ArrayNode) config.get("layers");
+        ObjectNode lastLayer = ((ObjectNode) layers.get(layers.size() - 1));
+        lastLayer.put("activation", "relu");
+        Path path = writeTempJson("softmax_not_last_layer_E5.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E5", SynapseException.layerField(layers.size() - 1, "activation"),
+                "train requires a softmax output");
+    }
 }
