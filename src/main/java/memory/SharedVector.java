@@ -67,9 +67,8 @@ public class SharedVector {
 
     public void readUnlock() {
         readCount--;
-        if (readCount == 0) {
             notifyAll();
-        }
+        
     }
 
     public void writeLock() {
@@ -87,9 +86,8 @@ public class SharedVector {
 
     public void writeUnlock() {
         writeCount--;
-        if (writeCount == 0) {
-            notifyAll();
-        }
+        notifyAll();
+
     }
 
     public double[] toArray() {
