@@ -1,5 +1,6 @@
 package memory;
 // Shared Tensors: SharedMatrix and SharedVector
+
 // Every matrix of the network (X, each Wℓ
 // , bℓ
 // , Zℓ
@@ -40,27 +41,43 @@ public class SharedMatrix {
     }
 
     public SharedVector get(int index) {
-        vectors[index].readLock();
-        try {
-            return vectors[index];
-        } finally {
-            vectors[index].readUnlock();
-        }
+
+        return vectors[index];
+
     }
 
     public int length() {
-        throw new UnsupportedOperationException("Not implemented");
+        if (vectors == null)
+            return 0;
+        return vectors.length;
     }
 
     public int cols() {
-        throw new UnsupportedOperationException("Not implemented");
+        if (vectors == null || vectors.length == 0 || vectors[0] == null) {
+            return 0;
+        }
+        return vectors[0].length();
     }
 
     public SharedMatrix view(int from, int to) {
-        throw new UnsupportedOperationException("Not implemented");
+        SharedVector[] viewVectors = new SharedVector[to - from];
+        for (int i = from; i < to; i++) {
+            viewVectors[i - from] = vectors[i];
+        }
+        return new SharedMatrix(viewVectors);
     }
 
     public double[][] readRowMajor() {
-        throw new UnsupportedOperationException("Not implemented");
+        double[][] result = new double[vectors.length][];
+    for (int i = 0; i < vectors.length; i++) {
+        SharedVector row = vectors[i];
+        row.readLock();
+        try {
+            result[i] = row.toArray();
+        } finally {
+            row.readUnlock();
+        }
+    }
+    return result;
     }
 }
