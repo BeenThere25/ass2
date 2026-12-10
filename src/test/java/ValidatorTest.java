@@ -1,6 +1,12 @@
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -13,8 +19,17 @@ import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.function.Executable;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import parser.InputSpec;
 import parser.LayerSpec;
@@ -25,176 +40,323 @@ import spl.synapse.Activation;
 
 public class ValidatorTest {
 
-    @Test
-    void testVaildTrain() {
-        try {
-            Path path = Paths.get("/workspace/src/test/resources/valid_train.json");
-            InputSpec result = Validator.validate(path);
-            Mode mode = Mode.fromJson("train");
-            List<LayerSpec> layers = new ArrayList<LayerSpec>();
-            layers.add(new LayerSpec(
-                    new double[][] { { 0.5, -0.5, 1.0 }, { 0.5, 0.5, -1.0 } },
-                    new double[][] { { 0, 0, 0.5 } },
-                    Activation.RELU));
-            layers.add(new LayerSpec(
-                    new double[][] { { 1, -1 }, { -1, 1 } },
-                    new double[][] { { 0.5, 0.5 } },
-                    Activation.SOFTMAX));
-            double[][] inputs = { { 0, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 } };
-            int[] labels = { 0, 1, 1, 0 };
-            double learningRate = 0.1;
-            int epochs = 3;
-            int batchSize = 3;
-            InputSpec expected = InputSpec.forTraining(layers, inputs, labels, learningRate, epochs, batchSize);
-            Assertions.assertEquals(expected, result, "Expected valid input spec");
-        } catch (Exception e) {
-            Assertions.fail("Expected valid parsing, but got an exception: " + e.getClass().getName());
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    @TempDir
+    Path tempDir;
+
+    private ObjectNode loadBaseJson(Mode mode) throws IOException {
+        String resourcePath = mode == Mode.TRAIN ? "src/test/resources/valid_train.json"
+                : "src/test/resources/valid_infer.json";
+        try (InputStream in = ValidatorTest.class.getResourceAsStream(resourcePath)) {
+            if (in == null) {
+                throw new IOException("Missing resource: " + resourcePath);
+            }
+            JsonNode tree = MAPPER.readTree(in);
+            return ((ObjectNode) tree).deepCopy();
         }
     }
 
-    void testVaildInfer() {
-        try {
-            Path path = Paths.get("/workspace/src/test/resources/valid_infer.json");
-            InputSpec result = Validator.validate(path);
-            Mode mode = Mode.fromJson("infer");
-            List<LayerSpec> layers = new ArrayList<LayerSpec>();
-            layers.add(new LayerSpec(
-                    new double[][] { { 0.5, -0.5, 1.0 }, { 0.5, 0.5, -1.0 } },
-                    new double[][] { { 0, 0, 0.5 } },
-                    Activation.RELU));
-            layers.add(new LayerSpec(
-                    new double[][] { { 1, -1 }, { -1, 1 } },
-                    new double[][] { { 0.5, 0.5 } },
-                    Activation.SOFTMAX));
-            double[][] inputs = { { 0, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 } };
-            InputSpec expected = InputSpec.forInference(layers, inputs);
-            Assertions.assertEquals(expected, result, "Expected valid input spec");
-        } catch (Exception e) {
-            Assertions.fail("Expected valid parsing, but got an exception: " + e.getClass().getName());
-        }
+    private Path writeTempJson(String fileName, ObjectNode node) throws IOException {
+        Path file = tempDir.resolve(fileName);
+        byte[] bytes = MAPPER.writerWithDefaultPrettyPrinter()
+                .writeValueAsString(node)
+                .getBytes(StandardCharsets.UTF_8);
+        Files.write(file, bytes);
+        return file;
+    }
+
+    private SynapseException assertSynapseException(
+            Executable block,
+            String expectedCode,
+            String expectedAt,
+            String expectedMessage) {
+        SynapseException ex = Assertions.assertThrows(SynapseException.class, block);
+        Assertions.assertEquals(expectedCode, ex.getCode());
+        Assertions.assertEquals(expectedAt, ex.getAt());
+        Assertions.assertEquals(expectedMessage, ex.getMessage());
+        return ex;
+    }
+
+    private SynapseException assertMalformed(Executable block) {
+        return assertSynapseException(block, "E1", "", "malformed input");
+    }
+
+    private SynapseException assertBadHyperParameter(Executable block, String field) {
+        return assertSynapseException(block, "E3", field, "bad hyper-parameter '" + field + "'");
     }
 
     @Test
-    @Tag("E1")
-    void testFileCannotBeRead() {
-        try {
-            Path path = Paths.get("not_a_real_file.json");
-            InputSpec spec = Validator.validate(path);
-            Assertions.fail("Expected SynapseException E1 to be thrown for a file that cannot be read");
-        } catch (SynapseException e) {
-            SynapseException expected = SynapseException.malformed();
-            Assertions.assertEquals(expected, e, e.getMessage());
-        } catch (Exception e) {
-            Assertions.fail("Expected SynapseException, but got a different exception: " + e.getClass().getName());
-        }
+    void testValidTrain() throws Exception {
+        Path path = Paths.get("src/test/resources/valid_train.json");
+        InputSpec result = Validator.validate(path);
+        List<LayerSpec> layers = new ArrayList<LayerSpec>();
+        layers.add(new LayerSpec(
+                new double[][] { { 0.5, -0.5, 1.0 }, { 0.5, 0.5, -1.0 } },
+                new double[][] { { 0, 0, 0.5 } },
+                Activation.RELU));
+        layers.add(new LayerSpec(
+                new double[][] { { 1, -1 }, { -1, 1 } },
+                new double[][] { { 0.5, 0.5 } },
+                Activation.SOFTMAX));
+
+        double[][] inputs = { { 0, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 } };
+        int[] labels = { 0, 1, 1, 0 };
+        double learningRate = 0.1;
+        int epochs = 3;
+        int batchSize = 3;
+
+        InputSpec expected = InputSpec.forTraining(layers, inputs, labels, learningRate, epochs, batchSize);
+        Assertions.assertEquals(expected, result, "Expected valid input spec");
     }
 
     @Test
-    @Tag("E1")
-    void testNotValidJson() {
-        try {
-            Path path = Paths.get("src/test/resources/invalid_input_E1.json");
-            InputSpec spec = Validator.validate(path);
-            Assertions.fail("Expected SynapseException to be thrown for malformed input");
-        } catch (SynapseException e) {
-            SynapseException expected = SynapseException.malformed();
-            Assertions.assertEquals(expected, e, e.getMessage());
-        } catch (Exception e) {
-            Assertions.fail("Expected SynapseException, but got a different exception: " + e.getClass().getName() + '\n'
-                    + e.getMessage());
-        }
-    }
-
-    @Test
-    @Tag("E1")
-    @Tag("Structure Rules")
-    void testMode() {
-        try {
-            Path path = Paths.get("src/test/resources/invalid_input_E1.json");
-            InputSpec spec = Validator.validate(path);
-            Assertions.fail("Expected SynapseException to be thrown for malformed input");
-        } catch (SynapseException e) {
-            SynapseException expected = SynapseException.malformed();
-            Assertions.assertEquals(expected, e, e.getMessage());
-        } catch (Exception e) {
-            Assertions.fail("Expected SynapseException, but got a different exception: " + e.getClass().getName() + '\n'
-                    + e.getMessage());
-        }
+    void testVaildInfer() throws Exception {
+        Path path = Paths.get("src/test/resources/valid_infer.json");
+        InputSpec result = Validator.validate(path);
+        Mode mode = Mode.fromJson("infer");
+        List<LayerSpec> layers = new ArrayList<LayerSpec>();
+        layers.add(new LayerSpec(
+                new double[][] { { 0.5, -0.5, 1.0 }, { 0.5, 0.5, -1.0 } },
+                new double[][] { { 0, 0, 0.5 } },
+                Activation.RELU));
+        layers.add(new LayerSpec(
+                new double[][] { { 1, -1 }, { -1, 1 } },
+                new double[][] { { 0.5, 0.5 } },
+                Activation.SOFTMAX));
+        double[][] inputs = { { 0, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 } };
+        InputSpec expected = InputSpec.forInference(layers, inputs);
+        Assertions.assertEquals(expected, result, "Expected valid input spec");
     }
 
     @Test
     @Tag("E1")
-    @Tag("Structure Rules")
-    void testLayers() {
-        try {
-            Path path = Paths.get("src/test/resources/invalid_input_E1.json");
-            InputSpec spec = Validator.validate(path);
-            Assertions.fail("Expected SynapseException to be thrown for malformed input");
-        } catch (SynapseException e) {
-            SynapseException expected = SynapseException.malformed();
-            Assertions.assertEquals(expected, e, e.getMessage());
-        } catch (Exception e) {
-            Assertions.fail("Expected SynapseException, but got a different exception: " + e.getClass().getName() + '\n'
-                    + e.getMessage());
-        }
+    @Tag("file-readability-and-parsing")
+    void testMissingFile() {
+        Path missingPath = tempDir.resolve("does_not_exist_E1.json");
+
+        assertMalformed(() -> Validator.validate(missingPath));
     }
 
-    @TestFactory
+    @Test
     @Tag("E1")
-    @Tag("Structure Rules")
-    Collection<DynamicTest> testTrainFields() {
-        return generateFields(Mode.fromJson("train"))
-                .map(input -> dynamicTest("Test train field: " + input, () -> testField(input, "train"))).toList();
+    @Tag("file-readability-and-parsing")
+    void testEmptyFile() throws IOException {
+        Path path = tempDir.resolve("empty_E1.json");
+        Files.write(path, new byte[0]);
+
+        assertMalformed(() -> Validator.validate(path));
     }
 
-    @TestFactory
+    @Test
     @Tag("E1")
-    @Tag("Structure Rules")
-    Collection<DynamicTest> testInferFields() {
-        return generateFields(Mode.fromJson("infer"))
-                .map(input -> dynamicTest("Test infer field: " + input, () -> testField(input, "infer"))).toList();
+    @Tag("file-readability-and-parsing")
+    void testMalformedJsonSyntax() throws IOException {
+        Path path = tempDir.resolve("malformed_syntax_E1.json");
+        Files.write(path, "{ \"mode\": \"train\", invalid".getBytes(StandardCharsets.UTF_8));
+
+        assertMalformed(() -> Validator.validate(path));
     }
 
-    private void testField(String field, String mode) {
-        try {
-            Path path = Paths.get("src/test/resources/invalid_field_" + field + "_" + mode + ".json");
-            InputSpec spec = Validator.validate(path);
-            Assertions.fail("Expected SynapseException to be thrown for malformed input");
-        } catch (SynapseException e) {
-            SynapseException expected = SynapseException.malformed();
-            Assertions.assertEquals(expected, e, e.getMessage());
-        } catch (Exception e) {
-            Assertions.fail("Expected SynapseException, but got a different exception: " + e.getClass().getName() + '\n'
-                    + e.getMessage());
-        }
+    @Test
+    @Tag("E1")
+    @Tag("top-level-json-type")
+    void testTopLevelArray() throws IOException {
+        Path path = tempDir.resolve("top_level_array_E1.json");
+        Files.write(path, "[1, 2, 3]".getBytes(StandardCharsets.UTF_8));
+
+        assertMalformed(() -> Validator.validate(path));
     }
 
-    private Stream<String> generateFields(Mode mode) {
-        return (mode == Mode.INFER) ? Stream.of("mode", "layers", "inputs")
-                : Stream.of(
-                        "mode",
-                        "layers",
-                        "inputs",
-                        "labels",
-                        "learningRate",
-                        "epochs",
-                        "batchSize");
+    @Test
+    @Tag("E1")
+    @Tag("top-level-json-type")
+    void testTopLevelNull() throws IOException {
+        Path path = tempDir.resolve("top_level_null_E1.json");
+        Files.write(path, "null".getBytes(StandardCharsets.UTF_8));
+
+        assertMalformed(() -> Validator.validate(path));
+    }
+
+    @Test
+    @Tag("E1")
+    @Tag("mode-field")
+    void testMissingMode() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        config.remove("mode");
+        Path path = writeTempJson("missing_mode_E1.json", config);
+
+        assertMalformed(() -> Validator.validate(path));
+    }
+
+    @Test
+    @Tag("E1")
+    @Tag("mode-field")
+    void testInvalidModeValue() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        config.put("mode", "testing_is_fun");
+        Path path = writeTempJson("invalid_mode_E1.json", config);
+
+        assertMalformed(() -> Validator.validate(path));
+    }
+
+    @Test
+    @Tag("E1")
+    @Tag("mode-field")
+    void testNonStringMode() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        config.put("mode", 123);
+        Path path = writeTempJson("non_string_mode_E1.json", config);
+
+        assertMalformed(() -> Validator.validate(path));
+    }
+
+    @Test
+    @Tag("E1")
+    void testMissingInputs() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        config.remove("inputs");
+        Path path = writeTempJson("missing_inputs_E1.json", config);
+
+        assertMalformed(() -> Validator.validate(path));
+    }
+
+    @Test
+    @Tag("E1")
+    @Tag("layers-structure")
+    void testMissingLayers() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        config.remove("layers");
+        Path path = writeTempJson("missing_layers_E1.json", config);
+
+        assertMalformed(() -> Validator.validate(path));
+    }
+
+    @Test
+    @Tag("E1")
+    @Tag("layers-structure")
+    void testLayersNotArray() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        config.put("layers", "not-an-array");
+        Path path = writeTempJson("layers_not_array_E1.json", config);
+
+        assertMalformed(() -> Validator.validate(path));
+    }
+
+    @Test
+    @Tag("E1")
+    @Tag("layers-structure")
+    void testEmptyLayersArray() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        config.putArray("layers");
+        Path path = writeTempJson("empty_layers_E1.json", config);
+
+        assertMalformed(() -> Validator.validate(path));
+    }
+
+    @Test
+    @Tag("E1")
+    @Tag("layers-structure")
+    void testLayerElementNotObject() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ArrayNode layers = MAPPER.createArrayNode();
+        layers.add("invalid-layer");
+        config.set("layers", layers);
+        Path path = writeTempJson("layer_element_not_object_E1.json", config);
+
+        assertMalformed(() -> Validator.validate(path));
+    }
+
+    @Test
+    @Tag("E1")
+    @Tag("layers-structure")
+    void testLayerMissingWeights() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ((ObjectNode) config.get("layers").get(0)).remove("weights");
+        Path path = writeTempJson("layer_missing_weights_E1.json", config);
+
+        assertMalformed(() -> Validator.validate(path));
+    }
+
+    @Test
+    @Tag("E1")
+    @Tag("layers-structure")
+    void testLayerMissingBias() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ((ObjectNode) config.get("layers").get(0)).remove("bias");
+        Path path = writeTempJson("layer_missing_bias_E1.json", config);
+
+        assertMalformed(() -> Validator.validate(path));
+    }
+
+    @Test
+    @Tag("E1")
+    @Tag("layers-structure")
+    void testLayerMissingActivation() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ((ObjectNode) config.get("layers").get(0)).remove("activation");
+        Path path = writeTempJson("layer_missing_activation_E1.json", config);
+
+        assertMalformed(() -> Validator.validate(path));
+    }
+
+    @Test
+    @Tag("E1")
+    @Tag("layers-structure")
+    void testLayerActivationNotString() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ((ObjectNode) config.get("layers").get(0)).put("activation", 143);
+        Path path = writeTempJson("layer_activation_not_string_E1.json", config);
+
+        assertMalformed(() -> Validator.validate(path));
+    }
+
+    @Tag("E1")
+    @ValueSource(strings = { "labels", "learningRate", "epochs", "batchSize" })
+    void testMissingRequiredTrainFields(String field) throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        config.remove(field);
+        Path path = writeTempJson("missing_" + field + "_E1.json", config);
+
+        assertMalformed(() -> Validator.validate(path));
     }
 
     @Test
     @Tag("E2")
-    void testE2() {
-        try {
-            Path path = Paths.get("src/test/resources/invalid_input_E2.json");
-            InputSpec spec = Validator.validate(path);
-            Assertions.fail("Expected SynapseException to be thrown for unknown Activation input");
-        } catch (SynapseException e) {
-            SynapseException expected = SynapseException.unknownActivation(0, "gelu");
-            Assertions.assertEquals(expected, e, e.getMessage());
-        } catch (Exception e) {
-            Assertions.fail("Expected SynapseException, but got a different exception: " + e.getClass().getName() + '\n'
-                    + e.getMessage());
-        }
+    void testE2() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ((ObjectNode) config.get("layers").get(0)).put("activation", "galu");
+        Path path = writeTempJson("E2.json", config);
+        assertSynapseException(() -> Validator.validate(path),
+                "E2", "layers[0].activation", "unknown activation 'galu'");
     }
 
+    @Test
+    @Tag("E3")
+    @CsvSource({
+            "learningRate, -0.1",
+            "learningRate, 0",
+            "epochs, 0",
+            "epochs, -1",
+            "epochs, 1.5",
+            "batchSize, 0",
+            "batchSize, -2",
+            "batchSize, 2.5"
+    })
+    void testE3(String field, double value) throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        config.put(field, value);
+        Path path = writeTempJson("invalid_field_" + field + ".json", config);
+        assertBadHyperParameter(() -> Validator.validate(path), field);
+    }
+
+    @Test
+    @Tag("E3")
+    void testE3Order() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        config.put("learningRate","0");
+        config.put("epochs", "0");
+        Path path = writeTempJson("E3_check_order.json", config);
+        assertBadHyperParameter(() -> Validator.validate(path), "learningRate");
+    }
 }
