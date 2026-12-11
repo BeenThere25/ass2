@@ -705,7 +705,7 @@ public class ValidatorTest {
                 "invalid matrix");
     }
 
-     @Test
+    @Test
     @Tag("bias-E6")
     @Tag("E6")
     void testBiasRowsNotSameLength() throws IOException {
@@ -719,5 +719,65 @@ public class ValidatorTest {
         assertSynapseException(() -> Validator.validate(path),
                 "E6", "layers[0].bias",
                 "invalid matrix");
+    }
+
+    @Tag("E7")
+    @Test
+    void testFirstLayerWeightsDimensionsMismatch() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ObjectNode firstLayer = (ObjectNode) ((ArrayNode) config.get("layers")).get(0);
+        ArrayNode weights = (ArrayNode) firstLayer.get("weights");
+        weights.add(weights.get(0));
+
+        Path path = writeTempJson("weights_of_1st_layer_doesn't_match_inputs.json", config);
+        assertSynapseException(() -> Validator.validate(path),
+                "E7", SynapseException.layerField(0, "weights"),
+                "dimension mismatch: expected " + (weights.size() - 1) + " rows, got " + weights.size());
+
+    }
+
+    @Tag("E7")
+    @Test
+    void testLayerWeightsDimensionsMismatch() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ObjectNode layer = (ObjectNode) ((ArrayNode) config.get("layers")).get(1);
+        ArrayNode weights = (ArrayNode) layer.get("weights");
+        weights.add(weights.get(0));
+
+        Path path = writeTempJson("weights_of_2nd_layer_doesn't_match_inputs.json", config);
+        assertSynapseException(() -> Validator.validate(path),
+                "E7", SynapseException.layerField(1, "weights"),
+                "dimension mismatch: expected " + (weights.size() - 1) + " rows, got " + weights.size());
+    }
+
+    @Tag("E7")
+    @Test
+    void testBiasMoreThanOneRow() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ObjectNode layer = (ObjectNode) ((ArrayNode) config.get("layers")).get(1);
+        ArrayNode bias = (ArrayNode) layer.get("bias");
+        bias.add(bias.get(0));
+
+        Path path = writeTempJson("bias_is_more_than_one_row.json", config);
+        assertSynapseException(() -> Validator.validate(path),
+                "E7", SynapseException.layerField(1, "bias"),
+                "dimension mismatch: expected (1x" + bias.get(0).size() + "), got (" + 2 + "x" + bias.get(0).size()
+                        + ")");
+    }
+
+    @Tag("E7")
+    @Test
+    void testBiasWidthMismatch() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ObjectNode layer = (ObjectNode) ((ArrayNode) config.get("layers")).get(1);
+        ArrayNode bias = (ArrayNode) layer.get("bias");
+        ((ArrayNode) bias.get(0)).add(0);
+
+        Path path = writeTempJson("bias_width_mismatch.json", config);
+        assertSynapseException(() -> Validator.validate(path),
+                "E7", SynapseException.layerField(1, "bias"),
+                "dimension mismatch: expected (1x" + (bias.get(0).size() - 1) + "), got (" + 1 + "x"
+                        + bias.get(0).size()
+                        + ")");
     }
 }
