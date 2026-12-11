@@ -25,14 +25,21 @@ public final class Validator {
         if (!json.isObject()) {
             throw SynapseException.malformed();
         }
+
         if ((!json.hasNonNull("mode")) || !(json.get("mode").equals(Mode.TRAIN.jsonName())
                 || json.get("mode").equals(Mode.INFER.jsonName()))) {
             throw SynapseException.malformed();
         }
+
         if (!json.hasNonNull("layers")) {
             throw SynapseException.malformed();
         }
+
         ArrayNode layers = (ArrayNode) json.get("layers");
+        if (!layers.isArray() || layers.isEmpty()) {
+            throw SynapseException.malformed();
+        }
+
         for (int i = 0; i < layers.size(); i++) {
             JsonNode layer = layers.get(i);
             if (!layer.isObject() || !layer.hasNonNull("weights") || !layer.hasNonNull("bias")
