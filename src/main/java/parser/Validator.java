@@ -9,13 +9,14 @@ public final class Validator {
 
     Validator validator = new Validator();
 
-    private Validator() {}
+    private Validator() {
+    }
 
     public static InputSpec validate(Path inputFile) throws SynapseException {
         InputParser inputParser = new InputParser();
         JsonNode json = inputParser.parse(String.valueOf(inputFile));
         structureCheck(json);
-        checkMatrix(json.get("inputs"));
+        checkMatrix(json.get("inputs"), "inputs");
 
         return null;
     }
@@ -49,7 +50,43 @@ public final class Validator {
         }
     }
 
-    private static void checkMatrix(JsonNode matrix) throws SynapseException {
+    private static void checkMatrix(JsonNode matrix, String location) throws SynapseException {
+        if (!matrix.isArray()) {
+            throw SynapseException.invalidMatrix(location);
+        }
 
+        if (matrix.isEmpty()) {
+            throw SynapseException.invalidMatrix(location);
+        }
+
+        // check 2D array
+        for (int i = 0; i < matrix.size(); i++) {
+            ArrayNode currRow = (ArrayNode) matrix.get(i);
+            if (!currRow.isArray()) {
+                throw SynapseException.invalidMatrix(location);
+            }
+        }
+
+        // check same-length not empty rows
+        int width = matrix.get(0).size();
+        if (width == 0) {
+            throw SynapseException.invalidMatrix(location);
+        }
+
+        for (int i = 1; i < matrix.size(); i++) {
+            ArrayNode currRow = (ArrayNode) matrix.get(i);
+            if (currRow.size() != width) {
+                throw SynapseException.invalidMatrix(location);
+            }
+        }
+
+        // check elements are numbers
+        for (int i = 0; i < matrix.size(); i++) {
+            for (int j = 0; j < width; j++) {
+                if (!matrix.get(i).get(j).isNumber()) {
+                    throw SynapseException.invalidMatrix(location);
+                }
+            }
+        }
     }
 }
