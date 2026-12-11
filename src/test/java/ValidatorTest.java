@@ -440,7 +440,7 @@ public class ValidatorTest {
     @Test
     @Tag("E6")
     @Tag("inputs-E6")
-    void testInputsNot2DArray() throws IOException {
+    void testInputsNotAnArray() throws IOException {
         ObjectNode config = loadBaseJson(Mode.TRAIN);
         config.put("inputs", "not-a-matrix");
         Path path = writeTempJson("inputs_is_a_string.json", config);
@@ -453,7 +453,7 @@ public class ValidatorTest {
     @Test
     @Tag("E6")
     @Tag("inputs-E6")
-    void testInputsEmpty() throws IOException {
+    void testInputsEmptyArray() throws IOException {
         ObjectNode config = loadBaseJson(Mode.TRAIN);
         config.putArray("inputs");
         Path path = writeTempJson("inputs_is_empty.json", config);
@@ -478,6 +478,34 @@ public class ValidatorTest {
     }
 
     @Test
+    @Tag("E6")
+    @Tag("inputs-E6")
+    void testInputsRowNotAnArray() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ArrayNode inputs = ((ArrayNode) config.get("inputs"));
+        inputs.set(1, "not an array");
+        Path path = writeTempJson("inputs_row_is_not_an_array.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E6", "inputs",
+                "invalid matrix");
+    }
+
+    @Test
+    @Tag("E6")
+    @Tag("inputs-E6")
+    void testInputsContainsEmptyRow() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ArrayNode inputs = ((ArrayNode) config.get("inputs"));
+        ((ArrayNode) inputs.get(1)).removeAll();
+        Path path = writeTempJson("inputs_row_is_empty.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E6", "inputs",
+                "invalid matrix");
+    }
+
+    @Test
     @Tag("inputs-E6")
     @Tag("E6")
     void testInputsNotSameLength() throws IOException {
@@ -492,9 +520,23 @@ public class ValidatorTest {
     }
 
     @Test
+    @Tag("inputs-E6")
+    @Tag("E6")
+    void testInputsNonNumericElement() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ArrayNode input = (ArrayNode) config.get("inputs").get(1);
+        input.set(1, "143");
+        Path path = writeTempJson("inputs_element_is_not_a_number.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E6", "inputs",
+                "invalid matrix");
+    }
+
+    @Test
     @Tag("weights-E6")
     @Tag("E6")
-    void testWeightsNot2DArray() throws IOException {
+    void testWeightsNotAnArray() throws IOException {
         ObjectNode config = loadBaseJson(Mode.TRAIN);
         ((ObjectNode) config.get("layers").get(1)).put("weights", "not-a-matrix");
         Path path = writeTempJson("weights_is_a_string.json", config);
@@ -507,7 +549,7 @@ public class ValidatorTest {
     @Test
     @Tag("weights-E6")
     @Tag("E6")
-    void testWeightsEmpty() throws IOException {
+    void testWeightsEmptyArray() throws IOException {
         ObjectNode config = loadBaseJson(Mode.TRAIN);
         ((ObjectNode) config.get("layers").get(1)).putArray("weights");
         Path path = writeTempJson("weights_is_empty.json", config);
@@ -535,8 +577,38 @@ public class ValidatorTest {
     @Test
     @Tag("weights-E6")
     @Tag("E6")
+    void testWeightsRowNotAnArray() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ObjectNode layer = (ObjectNode) ((ArrayNode) config.get("layers")).get(0);
+        ArrayNode weights = (ArrayNode) layer.get("weights");
+        weights.set(0, "weight");
+        Path path = writeTempJson("weights_row_is_not_an_array.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E6", "layers[0].weights",
+                "invalid matrix");
+    }
+
+    @Test
+    @Tag("weights-E6")
+    @Tag("E6")
+    void testWeightsContainsEmptyRow() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ObjectNode layer = (ObjectNode) ((ArrayNode) config.get("layers")).get(0);
+        ArrayNode weights = (ArrayNode) layer.get("weights");
+        ((ArrayNode) weights.get(0)).removeAll();
+        Path path = writeTempJson("weights_row_is_empty.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E6", "layers[0].weights",
+                "invalid matrix");
+    }
+
+    @Test
+    @Tag("weights-E6")
+    @Tag("E6")
     void testWeightsNotSameLength() throws IOException {
-       ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
         ObjectNode layer = (ObjectNode) ((ArrayNode) config.get("layers")).get(1);
         ArrayNode weight = (ArrayNode) layer.get("weights").get(0);
         weight.add(142);
@@ -548,9 +620,24 @@ public class ValidatorTest {
     }
 
     @Test
+    @Tag("weights-E6")
+    @Tag("E6")
+    void testWeightsNonNumericElement() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ObjectNode layer = (ObjectNode) ((ArrayNode) config.get("layers")).get(1);
+        ArrayNode weight = (ArrayNode) layer.get("weights").get(0);
+        weight.set(1, "142");
+        Path path = writeTempJson("weights_element_is_not_a_number.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E6", "layers[1].weights",
+                "invalid matrix");
+    }
+
+    @Test
     @Tag("bias-E6")
     @Tag("E6")
-    void testBiasNot2DArray() throws IOException {
+    void testBiasNotAnArray() throws IOException {
         ObjectNode config = loadBaseJson(Mode.TRAIN);
         ((ObjectNode) config.get("layers").get(1)).put("bias", "not-a-matrix");
         Path path = writeTempJson("bias_is_a_string.json", config);
@@ -563,7 +650,7 @@ public class ValidatorTest {
     @Test
     @Tag("bias-E6")
     @Tag("E6")
-    void testBiasEmpty() throws IOException {
+    void testBiasEmptyArray() throws IOException {
         ObjectNode config = loadBaseJson(Mode.TRAIN);
         ((ObjectNode) config.get("layers").get(1)).putArray("bias");
         Path path = writeTempJson("bias_is_empty.json", config);
@@ -582,6 +669,52 @@ public class ValidatorTest {
         JsonNode biasRow = layer.get("bias").get(0);
         layer.set("bias", biasRow);
         Path path = writeTempJson("bias_is_1D.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E6", "layers[0].bias",
+                "invalid matrix");
+    }
+
+    @Test
+    @Tag("bias-E6")
+    @Tag("E6")
+    void testBiasContainsEmptyRow() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ObjectNode layer = (ObjectNode) ((ArrayNode) config.get("layers")).get(0);
+        ArrayNode biasRow = (ArrayNode) layer.get("bias").get(0);
+        biasRow.removeAll();
+        Path path = writeTempJson("bias_row_is_empty.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E6", "layers[0].bias",
+                "invalid matrix");
+    }
+
+    @Test
+    @Tag("bias-E6")
+    @Tag("E6")
+    void testBiasNonNumericElement() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ObjectNode layer = (ObjectNode) ((ArrayNode) config.get("layers")).get(0);
+        ArrayNode biasRow = (ArrayNode) layer.get("bias").get(0);
+        biasRow.set(0, "NaN");
+        Path path = writeTempJson("bias_element_is_not_a_number.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E6", "layers[0].bias",
+                "invalid matrix");
+    }
+
+     @Test
+    @Tag("bias-E6")
+    @Tag("E6")
+    void testBiasRowsNotSameLength() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ObjectNode layer = (ObjectNode) ((ArrayNode) config.get("layers")).get(0);
+        ArrayNode bias = (ArrayNode) layer.get("bias");
+        bias.addArray();
+        ((ArrayNode) bias.get(1)).add(1);
+        Path path = writeTempJson("bias_rows_are_not_the_same_length.json", config);
 
         assertSynapseException(() -> Validator.validate(path),
                 "E6", "layers[0].bias",
