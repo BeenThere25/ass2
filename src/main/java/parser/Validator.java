@@ -56,7 +56,7 @@ public final class Validator {
                     throw SynapseException.rowsMismatch(i, inputsWidth, numOfRowsInWeights);
                 }
             } else {
-                int prevWeightsWidth = layersJson.get(i - 1).get(0).size();
+                int prevWeightsWidth = layersJson.get(i - 1).get("weights").get(0).size();
                 if (numOfRowsInWeights != prevWeightsWidth) {
                     throw SynapseException.rowsMismatch(i, prevWeightsWidth, numOfRowsInWeights);
                 }
@@ -75,19 +75,19 @@ public final class Validator {
                     .equals(Activation.SOFTMAX.jsonName())) {
                 throw SynapseException.trainRequiresSoftmax(layersJson.size() - 1);
             }
-            if (!(json.get("learningRate").isNumber() || json.get("learningRate").asDouble() <= 0)) {
+            if (!(json.get("learningRate").isNumber() && json.get("learningRate").asDouble() > 0)) {
                 throw SynapseException.badHyperParameter("learningRate");
             }
 
             double learningRate = json.get("learningRate").asDouble();
 
-            if (!(json.get("epochs").isIntegralNumber() || json.get("epochs").asInt() < 1)) {
+            if (!(json.get("epochs").isIntegralNumber() && json.get("epochs").asInt() >= 1)) {
                 throw SynapseException.badHyperParameter("epochs");
             }
 
             int epochs = json.get("epochs").asInt();
 
-            if (!(json.get("batchSize").isIntegralNumber() || json.get("batchSize").asInt() < 1)) {
+            if (!(json.get("batchSize").isIntegralNumber() && json.get("batchSize").asInt() >= 1)) {
                 throw SynapseException.badHyperParameter("batchSize");
             }
 
@@ -124,9 +124,9 @@ public final class Validator {
         }
 
         if ((!json.hasNonNull("mode")) ||
-                !(json.get("mode").isTextual() ||
+                !json.get("mode").isTextual() ||
                         !(json.get("mode").asText().equals(Mode.TRAIN.jsonName())
-                                || json.get("mode").asText().equals(Mode.INFER.jsonName())))) {
+                                || json.get("mode").asText().equals(Mode.INFER.jsonName()))) {
             throw SynapseException.malformed();
         }
 
