@@ -71,7 +71,7 @@ public final class Validator {
         }
 
         if (mode == Mode.TRAIN) {
-            if (!layersJson.get(layersJson.size() - 1).get("activation").asText().equals(Activation.SOFTMAX)) {
+            if (!layersJson.get(layersJson.size() - 1).get("activation").asText().equals(Activation.SOFTMAX.jsonName())) {
                 throw SynapseException.trainRequiresSoftmax(layersJson.size() - 1);
             }
             if (!(json.get("learningRate").isNumber() || json.get("learningRate").asDouble() <= 0)) {
@@ -148,7 +148,7 @@ public final class Validator {
                     || !layer.hasNonNull("activation") || !layer.get("activation").isTextual()) {
                 throw SynapseException.malformed();
             }
-            if (json.get("mode").equals(Mode.TRAIN.jsonName()) &&
+            if (json.get("mode").asText().equals(Mode.TRAIN.jsonName()) &&
                     (!layer.hasNonNull("labels")
                             || !layer.hasNonNull("learningRate")
                             || !layer.hasNonNull("epochs")
