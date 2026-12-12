@@ -1,6 +1,7 @@
 package parser;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -20,74 +21,100 @@ public final class Validator {
         JsonNode json = inputParser.parse(String.valueOf(inputFile));
         structureCheck(json);
         checkMatrix(json.get("inputs"), "inputs");
+        double[][] inputs = initMatrix(json.get("inputs"));
         Mode mode = Mode.fromJson(json.get("mode").asText());
-        ArrayNode layers = (ArrayNode) json.get("layers");
-        for (int i = 0; i < layers.size(); i++) {
-            ObjectNode layer = (ObjectNode) layers.get(i);
+        ArrayNode layersJson = (ArrayNode) json.get("layers");
+        ArrayList<LayerSpec> layers = new ArrayList<>();
+        for (int i = 0; i < layersJson.size(); i++) {
+            ObjectNode layerjson = (ObjectNode) layersJson.get(i);
 
-            checkMatrix(layer.get("weights"), "layers[" + i + "]");
-            checkMatrix(layer.get("bias"), "layers[" + i + "]");
-
-            String activationString = layer.get("activation").asText();
+            checkMatrix(layerjson.get("weights"), "layers[" + i + "]");
+            checkMatrix(layerjson.get("bias"), "layers[" + i + "]");
+            double[][] weights = initMatrix(layerjson.get("weights"));
+            double[][] bias = initMatrix(layerjson.get("bias"));
+            String activationString = layerjson.get("activation").asText();
             if (!(activationString.equals(Activation.RELU.jsonName())
                     || activationString.equals(Activation.SIGMOID.jsonName())
                     || activationString.equals(Activation.SOFTMAX.jsonName()))) {
                 throw SynapseException.unknownActivation(i, activationString);
             }
 
-            if (i < layers.size() - 1 && activationString.equals(Activation.SOFTMAX.jsonName())) {
+            Activation activation = Activation.fromName(activationString);
+
+            // TODO: change to use enum activation
+            if (i < layersJson.size() - 1 && activationString.equals(Activation.SOFTMAX.jsonName())) {
                 throw SynapseException.softmaxNotLast(i);
             }
+            LayerSpec layer = new LayerSpec(weights, bias, activation);
+            layers.add(layer);
 
-            int numOfRowsInWeights = layer.get("weights").size();
+            // TODO: change check to use LayerSpec methods
+            int numOfRowsInWeights = layerjson.get("weights").size();
             if (i == 0) {
                 int inputsWidth = json.get("inputs").get(0).size();
                 if (numOfRowsInWeights != inputsWidth) {
                     throw SynapseException.rowsMismatch(i, inputsWidth, numOfRowsInWeights);
                 }
             } else {
-                int prevWeightsWidth = layers.get(i - 1).get(0).size();
+                int prevWeightsWidth = layersJson.get(i - 1).get(0).size();
                 if (numOfRowsInWeights != prevWeightsWidth) {
                     throw SynapseException.rowsMismatch(i, prevWeightsWidth, numOfRowsInWeights);
                 }
             }
-            ArrayNode bias = (ArrayNode) layer.get("bias");
-            int biasWidth = bias.get(0).size();
-            int weightsWidth = layer.get("weights").get(0).size();
-            if (bias.size() != 1 || biasWidth != weightsWidth) {
-                throw SynapseException.biasMismatch(i, weightsWidth, bias.size(), biasWidth);
+            ArrayNode biasJson = (ArrayNode) layerjson.get("bias");
+            int biasWidth = biasJson.get(0).size();
+            int weightsWidth = layerjson.get("weights").get(0).size();
+            if (biasJson.size() != 1 || biasWidth != weightsWidth) {
+                throw SynapseException.biasMismatch(i, weightsWidth, biasJson.size(), biasWidth);
             }
+
         }
 
         if (mode == Mode.TRAIN) {
-            if (!layers.get(layers.size() - 1).get("activation").asText().equals(Activation.SOFTMAX)) {
-                throw SynapseException.trainRequiresSoftmax(layers.size() - 1);
+            if (!layersJson.get(layersJson.size() - 1).get("activation").asText().equals(Activation.SOFTMAX)) {
+                throw SynapseException.trainRequiresSoftmax(layersJson.size() - 1);
             }
             if (!(json.get("learningRate").isNumber() || json.get("learningRate").asDouble() <= 0)) {
                 throw SynapseException.badHyperParameter("learningRate");
             }
+
+            double learningRate = json.get("learningRate").asDouble();
+
             if (!(json.get("epochs").isIntegralNumber() || json.get("epochs").asInt() < 1)) {
                 throw SynapseException.badHyperParameter("epochs");
             }
+
+            int epochs = json.get("epochs").asInt();
+
             if (!(json.get("batchSize").isIntegralNumber() || json.get("batchSize").asInt() < 1)) {
                 throw SynapseException.badHyperParameter("batchSize");
             }
-            ArrayNode labels = (ArrayNode) json.get("labels");
-            if (labels.size() != json.get("inputs").size()) {
+
+            int batchSize = json.get("batchSize").asInt();
+
+            ArrayNode labelsJson = (ArrayNode) json.get("labels");
+            if (labelsJson.size() != json.get("inputs").size()) {
                 throw SynapseException.labelsMismatch();
             }
-            for (int i = 0; i < labels.size(); i++) {
-                if (!labels.get(i).isIntegralNumber()) {
+
+            int[] labels = new int[labelsJson.size()];
+
+            for (int i = 0; i < labelsJson.size(); i++) {
+                if (!labelsJson.get(i).isIntegralNumber()) {
                     throw SynapseException.badLabel(i);
                 }
-                int label = labels.get(i).asInt();
-                if (label < 0 || label >= layers.get(layers.size() - 1).get("weights").get(0).size()) {
+                int label = labelsJson.get(i).asInt();
+                if (label < 0 || label >= layersJson.get(layersJson.size() - 1).get("weights").get(0).size()) {
                     throw SynapseException.badLabel(i);
                 }
+
+                labels[i] = label;
             }
+
+            return InputSpec.forTraining(layers, inputs, labels, learningRate, epochs, batchSize);
         }
 
-        return null;
+        return InputSpec.forInference(layers, inputs);
     }
 
     private static void structureCheck(JsonNode json) throws SynapseException {
@@ -166,5 +193,18 @@ public final class Validator {
                 }
             }
         }
+    }
+
+    private static double[][] initMatrix(JsonNode matrix) {
+        int width = matrix.get(0).size();
+        double[][] ret = new double[matrix.size()][width];
+
+        for (int i = 0; i < ret.length; i++) {
+            for (int j = 0; j < width; j++) {
+                ret[i][j] = matrix.get(i).get(j).asDouble();
+            }
+        }
+
+        return ret;
     }
 }
