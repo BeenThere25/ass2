@@ -1,7 +1,4 @@
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.DynamicTest.dynamicTest;
+
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -10,20 +7,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
-import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.function.Executable;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -114,7 +106,6 @@ public class ValidatorTest {
     void testVaildInfer() throws Exception {
         Path path = Paths.get("src/test/resources/valid_infer.json");
         InputSpec result = Validator.validate(path);
-        Mode mode = Mode.fromJson("infer");
         List<LayerSpec> layers = new ArrayList<LayerSpec>();
         layers.add(new LayerSpec(
                 new double[][] { { 0.5, -0.5, 1.0 }, { 0.5, 0.5, -1.0 } },
@@ -331,7 +322,7 @@ public class ValidatorTest {
                 "E2", "layers[0].activation", "unknown activation 'galu'");
     }
 
-    @Test
+    @ParameterizedTest
     @Tag("E3")
     @CsvSource({
             "learningRate, -0.1",
