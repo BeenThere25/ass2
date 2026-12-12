@@ -46,8 +46,8 @@ public class ValidatorTest {
     Path tempDir;
 
     private ObjectNode loadBaseJson(Mode mode) throws IOException {
-        String resourcePath = mode == Mode.TRAIN ? "src/test/resources/valid_train.json"
-                : "src/test/resources/valid_infer.json";
+        String resourcePath = mode == Mode.TRAIN ? "/valid_train.json"
+                : "/valid_infer.json";
         try (InputStream in = ValidatorTest.class.getResourceAsStream(resourcePath)) {
             if (in == null) {
                 throw new IOException("Missing resource: " + resourcePath);
