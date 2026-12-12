@@ -4,6 +4,9 @@ import java.nio.file.Path;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import spl.synapse.Activation;
 
 public final class Validator {
 
@@ -17,6 +20,72 @@ public final class Validator {
         JsonNode json = inputParser.parse(String.valueOf(inputFile));
         structureCheck(json);
         checkMatrix(json.get("inputs"), "inputs");
+        Mode mode = Mode.fromJson(json.get("mode").asText());
+        ArrayNode layers = (ArrayNode) json.get("layers");
+        for (int i = 0; i < layers.size(); i++) {
+            ObjectNode layer = (ObjectNode) layers.get(i);
+
+            checkMatrix(layer.get("weights"), "layers[" + i + "]");
+            checkMatrix(layer.get("bias"), "layers[" + i + "]");
+
+            String activationString = layer.get("activation").asText();
+            if (!(activationString.equals(Activation.RELU.jsonName())
+                    || activationString.equals(Activation.SIGMOID.jsonName())
+                    || activationString.equals(Activation.SOFTMAX.jsonName()))) {
+                throw SynapseException.unknownActivation(i, activationString);
+            }
+
+            if (i < layers.size() - 1 && activationString.equals(Activation.SOFTMAX.jsonName())) {
+                throw SynapseException.softmaxNotLast(i);
+            }
+
+            int numOfRowsInWeights = layer.get("weights").size();
+            if (i == 0) {
+                int inputsWidth = json.get("inputs").get(0).size();
+                if (numOfRowsInWeights != inputsWidth) {
+                    throw SynapseException.rowsMismatch(i, inputsWidth, numOfRowsInWeights);
+                }
+            } else {
+                int prevWeightsWidth = layers.get(i - 1).get(0).size();
+                if (numOfRowsInWeights != prevWeightsWidth) {
+                    throw SynapseException.rowsMismatch(i, prevWeightsWidth, numOfRowsInWeights);
+                }
+            }
+            ArrayNode bias = (ArrayNode) layer.get("bias");
+            int biasWidth = bias.get(0).size();
+            int weightsWidth = layer.get("weights").get(0).size();
+            if (bias.size() != 1 || biasWidth != weightsWidth) {
+                throw SynapseException.biasMismatch(i, weightsWidth, bias.size(), biasWidth);
+            }
+        }
+
+        if (mode == Mode.TRAIN) {
+            if (!layers.get(layers.size() - 1).get("activation").asText().equals(Activation.SOFTMAX)) {
+                throw SynapseException.trainRequiresSoftmax(layers.size() - 1);
+            }
+            if (!(json.get("learningRate").isNumber() || json.get("learningRate").asDouble() <= 0)) {
+                throw SynapseException.badHyperParameter("learningRate");
+            }
+            if (!(json.get("epochs").isIntegralNumber() || json.get("epochs").asInt() < 1)) {
+                throw SynapseException.badHyperParameter("epochs");
+            }
+            if (!(json.get("batchSize").isIntegralNumber() || json.get("batchSize").asInt() < 1)) {
+                throw SynapseException.badHyperParameter("batchSize");
+            }
+            ArrayNode labels = (ArrayNode) json.get("labels");
+            if (labels.size() != json.get("inputs").size()) {
+                throw SynapseException.labelsMismatch();
+            }
+            for (int i = 0; i < labels.size(); i++) {
+                if (!labels.get(i).isIntegralNumber()) {
+                    throw SynapseException.badLabel(i);
+                }
+                int label = labels.get(i).asInt();
+                if (label < 0 || label >= layers.get(layers.size() - 1).get("weights").get(0).size()) {
+                    throw SynapseException.badLabel(i);
+                }
+            }
+        }
 
         return null;
     }
@@ -26,8 +95,10 @@ public final class Validator {
             throw SynapseException.malformed();
         }
 
-        if ((!json.hasNonNull("mode")) || !(json.get("mode").equals(Mode.TRAIN.jsonName())
-                || json.get("mode").equals(Mode.INFER.jsonName()))) {
+        if ((!json.hasNonNull("mode")) ||
+                !(json.get("mode").isTextual() ||
+                        !(json.get("mode").asText().equals(Mode.TRAIN.jsonName())
+                                || json.get("mode").asText().equals(Mode.INFER.jsonName())))) {
             throw SynapseException.malformed();
         }
 
