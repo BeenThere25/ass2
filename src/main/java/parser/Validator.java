@@ -28,8 +28,8 @@ public final class Validator {
         for (int i = 0; i < layersJson.size(); i++) {
             ObjectNode layerjson = (ObjectNode) layersJson.get(i);
 
-            checkMatrix(layerjson.get("weights"), "layers[" + i + "]");
-            checkMatrix(layerjson.get("bias"), "layers[" + i + "]");
+            checkMatrix(layerjson.get("weights"), "layers[" + i + "].weights");
+            checkMatrix(layerjson.get("bias"), "layers[" + i + "].bias");
             double[][] weights = initMatrix(layerjson.get("weights"));
             double[][] bias = initMatrix(layerjson.get("bias"));
             String activationString = layerjson.get("activation").asText();
@@ -129,11 +129,15 @@ public final class Validator {
             throw SynapseException.malformed();
         }
 
+        if (!json.hasNonNull("inputs")) {
+            throw SynapseException.malformed();
+        }
+
         if (!json.hasNonNull("layers")) {
             throw SynapseException.malformed();
         }
 
-        ArrayNode layers = (ArrayNode) json.get("layers");
+        JsonNode layers = json.get("layers");
         if (!layers.isArray() || layers.isEmpty()) {
             throw SynapseException.malformed();
         }
@@ -141,8 +145,7 @@ public final class Validator {
         for (int i = 0; i < layers.size(); i++) {
             JsonNode layer = layers.get(i);
             if (!layer.isObject() || !layer.hasNonNull("weights") || !layer.hasNonNull("bias")
-                    || !layer.hasNonNull("activation") || !layer.get("activation").isTextual()
-                    || !layer.hasNonNull("inputs")) {
+                    || !layer.hasNonNull("activation") || !layer.get("activation").isTextual()) {
                 throw SynapseException.malformed();
             }
             if (json.get("mode").equals(Mode.TRAIN.jsonName()) &&
@@ -166,7 +169,7 @@ public final class Validator {
 
         // check 2D array
         for (int i = 0; i < matrix.size(); i++) {
-            ArrayNode currRow = (ArrayNode) matrix.get(i);
+            JsonNode currRow = matrix.get(i);
             if (!currRow.isArray()) {
                 throw SynapseException.invalidMatrix(location);
             }
