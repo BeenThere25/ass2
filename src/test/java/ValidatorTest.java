@@ -1,4 +1,7 @@
 
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -7,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.Assertions;
@@ -78,6 +82,35 @@ public class ValidatorTest {
         return assertSynapseException(block, "E3", field, "bad hyper-parameter '" + field + "'");
     }
 
+    private void assertEqualsInputSpec(InputSpec expected, InputSpec result) {
+        assertAll("Expected valid input spec",
+                () -> Assertions.assertEquals(expected.getMode(), result.getMode()),
+                () -> Assertions.assertArrayEquals(expected.getInputs(), result.getInputs()),
+                () -> Assertions.assertArrayEquals(expected.getLabels(), result.getLabels()),
+                () -> Assertions.assertEquals(expected.getBatchSize(), result.getBatchSize()),
+                () -> Assertions.assertEquals(expected.getEpochs(), result.getEpochs()),
+                () -> Assertions.assertEquals(expected.getLearningRate(), result.getLearningRate()),
+                () -> assertEqualsLayers(expected.getLayers(), result.getLayers())
+
+        );
+    }
+
+    private void assertEqualsLayers(List<LayerSpec> expectedLayers, List<LayerSpec> actualLayers) {
+        Assertions.assertEquals(expectedLayers.size(), actualLayers.size(), "Layer count mismatch");
+        for (int i = 0; i < expectedLayers.size(); i++) {
+            LayerSpec expLayer = expectedLayers.get(i);
+            LayerSpec actLayer = actualLayers.get(i);
+            int index = i;
+            assertAll("Layer " + index,
+                    () -> Assertions.assertArrayEquals(expLayer.getWeights(), actLayer.getWeights(),
+                            "weights at layer " + index),
+                    () -> Assertions.assertArrayEquals(expLayer.getBias(), actLayer.getBias(),
+                            "bias at layer " + index),
+                    () -> Assertions.assertEquals(expLayer.getActivation(), actLayer.getActivation(),
+                            "activation at layer " + index));
+        }
+    }
+
     @Test
     void testValidTrain() throws Exception {
         Path path = Paths.get("src/test/resources/valid_train.json");
@@ -88,8 +121,8 @@ public class ValidatorTest {
                 new double[][] { { 0, 0, 0.5 } },
                 Activation.RELU));
         layers.add(new LayerSpec(
-                new double[][] { { 1, -1 }, { -1, 1 } },
-                new double[][] { { 0.5, 0.5 } },
+                new double[][] { { 1, -1 }, { -1, 1 }, { 0.5, 0.5 } },
+                new double[][] { { 0, 0 } },
                 Activation.SOFTMAX));
 
         double[][] inputs = { { 0, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 } };
@@ -99,7 +132,7 @@ public class ValidatorTest {
         int batchSize = 3;
 
         InputSpec expected = InputSpec.forTraining(layers, inputs, labels, learningRate, epochs, batchSize);
-        Assertions.assertEquals(expected, result, "Expected valid input spec");
+        assertEqualsInputSpec(expected, result);
     }
 
     @Test
@@ -112,12 +145,12 @@ public class ValidatorTest {
                 new double[][] { { 0, 0, 0.5 } },
                 Activation.RELU));
         layers.add(new LayerSpec(
-                new double[][] { { 1, -1 }, { -1, 1 } },
-                new double[][] { { 0.5, 0.5 } },
+                new double[][] { { 1, -1 }, { -1, 1 }, { 0.5, 0.5 } },
+                new double[][] { { 0, 0 } },
                 Activation.SOFTMAX));
         double[][] inputs = { { 0, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 } };
         InputSpec expected = InputSpec.forInference(layers, inputs);
-        Assertions.assertEquals(expected, result, "Expected valid input spec");
+        assertEqualsInputSpec(expected, result);
     }
 
     @Test
