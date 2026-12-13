@@ -14,15 +14,21 @@ public final class BatchRunner {
     private final TiredExecutor executor;
     private final int numThreads;
     private final SchedulingLog log;
+    private int epoch;
+    private int step;
+
 
     public BatchRunner(TiredExecutor executor, int numThreads, SchedulingLog log) {
         this.executor = executor;
         this.numThreads = numThreads;
         this.log = log;
+        epoch = 0;
+        step = 0;
     }
 
     public void setPosition(int epoch, int step) {
-        throw new UnsupportedOperationException("Not implemented");
+        this.epoch = epoch;
+        step = step;
     }
 
     public void run(KernelType kernel, String target, int units, UnitRange body)
