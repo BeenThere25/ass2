@@ -11,12 +11,96 @@ public final class Kernels {
         
     }
 
+// All arithmetic is performed by kernels. A kernel is a type of computation, and every execution
+// of a kernel is one batch of tasks submitted to the thread pool. Each batch is divided into units
+// (rows, blocks or columns, depending on the kernel), and every task computes a contiguous range of
+// units. Table 4 lists the kernels; B is the number of examples in the current batch, and layer ℓ has
+// Wℓ ∈ R
+// p×d
+
     public static UnitRange linear(SharedMatrix a, SharedMatrix w, SharedMatrix b, SharedMatrix z) {
-        throw new UnsupportedOperationException("Not implemented");
-    }
+    return (first, last) -> {
+        int inCols = a.cols();
+        int outCols = w.cols();
+
+        SharedVector biasRow = b.get(0);
+        biasRow.readLock();
+        try {
+            for (int r = first; r < last; r++) {
+                SharedVector aRow = a.get(r);
+                SharedVector zRow = z.get(r);
+
+                aRow.readLock();
+                try {
+                    for (int j = 0; j < outCols; j++) {
+                        double sum = biasRow.get(j);
+                        for (int k = 0; k < inCols; k++) {
+                            w.get(k).readLock();
+                            try {
+                                sum += aRow.get(k) * w.get(k).get(j);
+                            } finally {
+                                w.get(k).readUnlock();
+                            }
+                        }
+                        zRow.set(j, sum);
+                    }
+                } finally {
+                    aRow.readUnlock();
+                }
+            }
+        } finally {
+            biasRow.readUnlock();
+        }
+    };
+}
 
     public static UnitRange activate(SharedMatrix z, SharedMatrix a, Activation f, int[] argmax) {
-        throw new UnsupportedOperationException("Not implemented");
+        if (f == null) {
+        throw new IllegalArgumentException("Activation cannot be null");
+    }
+
+    return (first, last) -> {
+        int cols = z.cols();
+
+        for (int r = first; r < last; r++) {
+            SharedVector zRow = z.get(r);
+            SharedVector aRow = a.get(r);
+
+            zRow.readLock();
+            try {
+                if (f.isElementwise()) {
+                    for (int c = 0; c < cols; c++) {
+                        aRow.set(c, f.apply(zRow.get(c)));
+                    }
+                } else {
+                    double[] zVals = new double[cols];
+                    double[] outVals = new double[cols];
+                    for (int c = 0; c < cols; c++) {
+                        zVals[c] = zRow.get(c);
+                    }
+                    Activation.softmaxRow(zVals, outVals);
+                    for (int c = 0; c < cols; c++) {
+                        aRow.set(c, outVals[c]);
+                    }
+                }
+
+                if (argmax != null) {
+                    int bestIdx = 0;
+                    double bestVal = aRow.get(0);
+                    for (int c = 1; c < cols; c++) {
+                        double val = aRow.get(c);
+                        if (val > bestVal) {
+                            bestVal = val;
+                            bestIdx = c;
+                        }
+                    }
+                    argmax[r] = bestIdx;
+                }
+            } finally {
+                zRow.readUnlock();
+            }
+        }
+    };
     }
 
     public static UnitRange loss(SharedMatrix z, int[] labels, int offset, SharedMatrix losses) {
