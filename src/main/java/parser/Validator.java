@@ -20,9 +20,14 @@ public final class Validator {
         InputParser inputParser = new InputParser();
         JsonNode json = inputParser.parse(String.valueOf(inputFile));
         structureCheck(json);
+        // check and init inputs
         checkMatrix(json.get("inputs"), "inputs");
         double[][] inputs = initMatrix(json.get("inputs"));
+        
+        //init mode
         Mode mode = Mode.fromJson(json.get("mode").asText());
+        
+        //check and init layers
         ArrayNode layersJson = (ArrayNode) json.get("layers");
         ArrayList<LayerSpec> layers = new ArrayList<>(layersJson.size());
         for (int i = 0; i < layersJson.size(); i++) {
@@ -32,6 +37,8 @@ public final class Validator {
             checkMatrix(layerjson.get("bias"), SynapseException.layerField(i, "bias"));
             double[][] weights = initMatrix(layerjson.get("weights"));
             double[][] bias = initMatrix(layerjson.get("bias"));
+            
+            // check and init activation
             String activationString = layerjson.get("activation").asText();
             if (!(activationString.equals(Activation.RELU.jsonName())
                     || activationString.equals(Activation.SIGMOID.jsonName())
@@ -47,6 +54,8 @@ public final class Validator {
 
             LayerSpec layer = new LayerSpec(weights, bias, activation);
             layers.add(layer);
+
+            // check validty of dimentions
             int numOfRowsInWeights = layer.inputWidth();
             if (i == 0) {
                 int inputsWidth = inputs[0].length;
@@ -60,6 +69,7 @@ public final class Validator {
                 }
             }
 
+            // check bias
             ArrayNode biasJson = (ArrayNode) layerjson.get("bias");
             int biasWidth = biasJson.get(0).size();
             int weightsWidth = layers.get(i).outputWidth();
@@ -69,6 +79,7 @@ public final class Validator {
 
         }
 
+        // check and init training mode spedific parameters
         if (mode == Mode.TRAIN) {
             if (!layers.get(layers.size() - 1).getActivation()
                     .equals(Activation.SOFTMAX)) {
