@@ -28,7 +28,7 @@ public final class BatchRunner {
 
     public void setPosition(int epoch, int step) {
         this.epoch = epoch;
-        step = step;
+        this.step = step;
     }
 
     public void run(KernelType kernel, String target, int units, UnitRange body)

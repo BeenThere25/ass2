@@ -61,6 +61,7 @@ public final class Trainer {
                                 SharedMatrix A = inputs.view(startRow, endRow);
                                 SharedMatrix Z = res.view(startRow, endRow);
                                 runner.setPosition(epoch, mb);
+                                
                                 // 1. Forward pass: LINEAR and ACTIVATE for each layer l = 1..L
                                 for (int l = 1; l <= numLayers; l++) {
                                         LayerSpec layerSpec = layers.get(l - 1);
