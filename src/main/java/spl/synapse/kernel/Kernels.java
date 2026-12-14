@@ -133,7 +133,7 @@ public final class Kernels {
                         throw new IllegalStateException("Non-finite loss at row " + r);
                     }
 
-                    losses.get(r).set(0, sampleLoss);
+                    losses.get(r).set(offset, sampleLoss);
                     // need to understand how losses matrix is structured, assuming it's a column
                     // vector with one loss per row
                 } finally {
