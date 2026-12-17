@@ -46,7 +46,7 @@ public final class InferenceRunner {
             a=z;
 
             if (lastLayer) {
-                return OutputWriter.inference(current, argmax);
+                return OutputWriter.inference(a, argmax);
             }
         }
 

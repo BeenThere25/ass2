@@ -74,12 +74,12 @@ public class SharedMatrix {
         double[][] result = new double[length()][cols()];
     for (int i = 0; i < vectors.length; i++) {
         SharedVector row = vectors[i];
-        row.readLock();
-        try {
-            result[i] = row.toArray();
-        } finally {
-            row.readUnlock();
-        }
+        // row.readLock();
+        // try {
+             result[i] = row.toArray();
+        // } finally {
+        //     row.readUnlock();
+        // }
     }
     return result;
     }

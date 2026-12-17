@@ -10,9 +10,9 @@ public class TiredExecutor {
     private int pending;
 
     private volatile boolean isShutdown = false;
-
-    private static final Runnable POISON_PILL = () -> {
-    };
+//need to check if  ia added this 
+    // private static final Runnable POISON_PILL = () -> {
+    // };
 
     public TiredExecutor(int numThreads) {
         if (numThreads <= 0) {
@@ -23,6 +23,7 @@ public class TiredExecutor {
         for (int i = 0; i < numThreads; i++) {
             workers[i] = new TiredThread(i, 0.5 + Math.random(), this);
             idle.add(workers[i]);
+            workers[i].start();
         }
         pending = 0;
     }
@@ -46,6 +47,7 @@ public class TiredExecutor {
                 pending++;
             }
             freshestWorker.newTask(task);
+            
         }
         synchronized (this) {
             while (pending > 0) {
@@ -84,8 +86,8 @@ public class TiredExecutor {
         }
 
         for (TiredThread worker : workers) {
-            worker.newTask(POISON_PILL);
-          worker.join();
+            worker.shutdown();
+        
         }
 
         
