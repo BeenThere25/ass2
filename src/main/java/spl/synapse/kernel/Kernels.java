@@ -168,8 +168,22 @@ public final class Kernels {
         };
     }
 
+    // dWℓ = A^T_{ℓ−1}Gℓ
+    // zij =sum_k(x_{ik}*w_{kj})
     public static UnitRange wgrad(SharedMatrix aPrev, SharedMatrix g, SharedMatrix dW) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int B = g.length();
+            for (int r = first; r <= last; r++) {
+                SharedVector dWRow = dW.get(r);
+                for (int j = 0; j < dW.cols(); j++) {
+                    double sum = 0.0;
+                    for (int i = 0; i < B; i++) {
+                        sum += aPrev.get(i).get(r) * g.get(i).get(j);
+                    }
+                    dWRow.set(j, sum);
+                }
+            }
+        };
     }
 
     public static UnitRange bgradPartial(SharedMatrix g, SharedMatrix blocks) {
