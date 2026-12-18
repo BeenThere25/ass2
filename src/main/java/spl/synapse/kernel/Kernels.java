@@ -186,28 +186,49 @@ public final class Kernels {
         };
     }
 
+    // ⌈B/32⌉ blocks ; column sums of each block of 32 rows of Gℓ
     public static UnitRange bgradPartial(SharedMatrix g, SharedMatrix blocks) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int B = g.length();
+            int cols = g.cols();
+            for (int b = first; b <= last; b++) {
+                int rowStart = b * 32;
+                int rowEnd = Math.min(B, rowStart + 32);
+                SharedVector blockRow = blocks.get(b);
+                for (int j = 0; j < cols; j++) { // calc sum of col
+                    double sum = 0.0;
+                    for (int i = rowStart; i < rowEnd; i++) {
+                        sum += g.get(i).get(j);
+                    }
+                    blockRow.set(j, sum);
+                }
+            }
+        };
     }
 
+    // d columns dbℓ: the sum of the block sums
     public static UnitRange bgradCombine(SharedMatrix blocks, SharedMatrix db) {
         throw new UnsupportedOperationException("Not implemented");
     }
 
+    // G_{ℓ−1} = (G_ℓ*W^T_ℓ) ◦ f′_{ℓ−1}
     public static UnitRange backprop(SharedMatrix g, SharedMatrix w, SharedMatrix zPrev, SharedMatrix aPrev,
             Activation fPrev, SharedMatrix gPrev) {
         throw new UnsupportedOperationException("Not implemented");
     }
 
+    // p + 1 rows ; units 0, . . . , p − 1 update the rows of Wℓ; unit p updates bℓ
     public static UnitRange update(SharedMatrix w, SharedMatrix b, SharedMatrix dW, SharedMatrix db,
             double learningRate) {
         throw new UnsupportedOperationException("Not implemented");
     }
 
+    // ⌈N/32⌉ blocks the sum of each block of 32 losses of the epoch
     public static UnitRange lossPartial(SharedMatrix losses, SharedMatrix blocks) {
         throw new UnsupportedOperationException("Not implemented");
     }
 
+    // the epoch loss: the sum of the block sums, divided by N
     public static UnitRange lossCombine(SharedMatrix blocks, int numExamples, SharedMatrix epochLoss) {
         throw new UnsupportedOperationException("Not implemented");
     }
