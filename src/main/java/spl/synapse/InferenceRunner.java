@@ -13,15 +13,14 @@ import spl.synapse.kernel.UnitRange;
 
 public final class InferenceRunner {
     private InferenceRunner() {
-        
+
     }
 
     public static String run(InputSpec spec, BatchRunner runner) throws SynapseException, InterruptedException {
-   
-   List<LayerSpec> layers = spec.getLayers();
+
+        List<LayerSpec> layers = spec.getLayers();
         int numExamples = spec.numExamples();
 
-       
         SharedMatrix a = new SharedMatrix(spec.getInputs());
 
         for (int l = 0; l < layers.size(); l++) {
@@ -31,11 +30,11 @@ public final class InferenceRunner {
             SharedMatrix w = new SharedMatrix(layer.getWeights());
             SharedMatrix b = new SharedMatrix(layer.getBias());
             SharedMatrix z = new SharedMatrix(numExamples, outWidth);
-           // SharedMatrix a =current;
+            // SharedMatrix a =current;
 
             boolean lastLayer = (l == layers.size() - 1);
             int[] argmax = lastLayer ? new int[numExamples] : null;
-            String target = "layer[" + l +"]";
+            String target = "layer[" + l + "]";
 
             UnitRange linearBody = Kernels.linear(a, w, b, z);
             runner.run(KernelType.LINEAR, target, numExamples, linearBody);
@@ -43,14 +42,13 @@ public final class InferenceRunner {
             UnitRange activateBody = Kernels.activate(z, a, layer.getActivation(), argmax);
             runner.run(KernelType.ACTIVATE, target, numExamples, activateBody);
 
-            a=z;
+            a = z;
 
             if (lastLayer) {
-                return OutputWriter.inference(current, argmax);
+                return OutputWriter.inference(a, argmax);
             }
         }
 
         throw SynapseException.malformed();
     }
-    }
-
+}
