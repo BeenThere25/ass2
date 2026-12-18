@@ -208,7 +208,18 @@ public final class Kernels {
 
     // d columns dbℓ: the sum of the block sums
     public static UnitRange bgradCombine(SharedMatrix blocks, SharedMatrix db) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int numBlocks = blocks.length();
+            SharedVector dbRow = db.get(0);
+            for (int j = first; j <= last; j++) {
+                double sum = 0.0;
+                for (int b = 0; b < numBlocks; b++) {
+                    // sum of all partial sums (bgradPartial) in col j
+                    sum += blocks.get(b).get(j);
+                }
+                dbRow.set(j, sum);
+            }
+        };
     }
 
     // G_{ℓ−1} = (G_ℓ*W^T_ℓ) ◦ f′_{ℓ−1}
