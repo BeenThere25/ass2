@@ -4,11 +4,11 @@ import java.util.List;
 
 public final class Partitioner {
     private Partitioner() {
-        
+
     }
 
     public static int chunkSize(int units, int numThreads) {
-        return Math.max(1, (int) Math.ceil((double) units / (2*numThreads)));   
+        return Math.max(1, (int) Math.ceil((double) units / (2 * numThreads)));
     }
 
     public static List<KernelTask> split(int units, int numThreads, UnitRange body) {
@@ -17,8 +17,8 @@ public final class Partitioner {
         int numOfTasks = (int) Math.ceil((double) units / chunkSize);
         for (int i = 0; i < numOfTasks; i++) {
             int first = i * chunkSize;
-            int last = Math.min((numOfTasks+1)*chunkSize, units)-1;
-            tasks.add(new KernelTask(i,first, last, body));
+            int last = Math.min((numOfTasks + 1) * chunkSize, units) - 1;
+            tasks.add(new KernelTask(i, first, last, body));
         }
         return tasks;
     }
