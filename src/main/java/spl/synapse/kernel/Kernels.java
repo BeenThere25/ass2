@@ -8,143 +8,164 @@ public final class Kernels {
     public static final int BLOCK = 32;
 
     private Kernels() {
-        
+
     }
 
-// All arithmetic is performed by kernels. A kernel is a type of computation, and every execution
-// of a kernel is one batch of tasks submitted to the thread pool. Each batch is divided into units
-// (rows, blocks or columns, depending on the kernel), and every task computes a contiguous range of
-// units. Table 4 lists the kernels; B is the number of examples in the current batch, and layer ℓ has
-// Wℓ ∈ R
-// p×d
+    // All arithmetic is performed by kernels. A kernel is a type of computation,
+    // and every execution
+    // of a kernel is one batch of tasks submitted to the thread pool. Each batch is
+    // divided into units
+    // (rows, blocks or columns, depending on the kernel), and every task computes a
+    // contiguous range of
+    // units. Table 4 lists the kernels; B is the number of examples in the current
+    // batch, and layer ℓ has
+    // Wℓ ∈ R
+    // p×d
 
     public static UnitRange linear(SharedMatrix a, SharedMatrix w, SharedMatrix b, SharedMatrix z) {
-    return (first, last) -> {
-        int inCols = a.cols();
-        int outCols = w.cols();
+        return (first, last) -> {
+            int inCols = a.cols();
+            int outCols = w.cols();
 
-        SharedVector biasRow = b.get(0);
-        biasRow.readLock();
-        try {
-            for (int r = first; r < last; r++) {
-                SharedVector aRow = a.get(r);
-                SharedVector zRow = z.get(r);
+            SharedVector biasRow = b.get(0);
+            biasRow.readLock();
+            try {
+                for (int r = first; r <= last; r++) {
+                    SharedVector aRow = a.get(r);
+                    SharedVector zRow = z.get(r);
 
-                aRow.readLock();
-                try {
-                    for (int j = 0; j < outCols; j++) {
-                        double sum = biasRow.get(j);
-                        for (int k = 0; k < inCols; k++) {
-                            w.get(k).readLock();
-                            try {
-                                sum += aRow.get(k) * w.get(k).get(j);
-                            } finally {
-                                w.get(k).readUnlock();
+                    aRow.readLock();
+                    try {
+                        for (int j = 0; j < outCols; j++) {
+                            double sum = biasRow.get(j);
+                            for (int k = 0; k < inCols; k++) {
+                                w.get(k).readLock();
+                                try {
+                                    sum += aRow.get(k) * w.get(k).get(j);
+                                } finally {
+                                    w.get(k).readUnlock();
+                                }
                             }
+                            zRow.set(j, sum);
                         }
-                        zRow.set(j, sum);
+                    } finally {
+                        aRow.readUnlock();
                     }
-                } finally {
-                    aRow.readUnlock();
                 }
+            } finally {
+                biasRow.readUnlock();
             }
-        } finally {
-            biasRow.readUnlock();
-        }
-    };
-}
+        };
+    }
 
     public static UnitRange activate(SharedMatrix z, SharedMatrix a, Activation f, int[] argmax) {
         if (f == null) {
-        throw new IllegalArgumentException("Activation cannot be null");
-    }
-
-    return (first, last) -> {
-        int cols = z.cols();
-
-        for (int r = first; r < last; r++) {
-            SharedVector zRow = z.get(r);
-            SharedVector aRow = a.get(r);
-
-            zRow.readLock();
-            try {
-                if (f.isElementwise()) {
-                    for (int c = 0; c < cols; c++) {
-                        aRow.set(c, f.apply(zRow.get(c)));
-                    }
-                } else {
-                    double[] zVals = new double[cols];
-                    double[] outVals = new double[cols];
-                    for (int c = 0; c < cols; c++) {
-                        zVals[c] = zRow.get(c);
-                    }
-                    Activation.softmaxRow(zVals, outVals);
-                    for (int c = 0; c < cols; c++) {
-                        aRow.set(c, outVals[c]);
-                    }
-                }
-
-                if (argmax != null) {
-                    int bestIdx = 0;
-                    double bestVal = aRow.get(0);
-                    for (int c = 1; c < cols; c++) {
-                        double val = aRow.get(c);
-                        if (val > bestVal) {
-                            bestVal = val;
-                            bestIdx = c;
-                        }
-                    }
-                    argmax[r] = bestIdx;
-                }
-            } finally {
-                zRow.readUnlock();
-            }
+            throw new IllegalArgumentException("Activation cannot be null");
         }
-    };
-    }
 
-    public static UnitRange loss(SharedMatrix z, int[] labels, int offset, SharedMatrix losses) {
         return (first, last) -> {
-            int numCols = z.cols();
+            int cols = z.cols();
 
-            for (int r = first; r < last; r++) {
-                SharedVector rowVector = z.get(r);
-                rowVector.readLock();
+            for (int r = first; r <= last; r++) {
+                SharedVector zRow = z.get(r);
+                SharedVector aRow = a.get(r);
+
+                zRow.readLock();
                 try {
-                    double maxVal = Double.NEGATIVE_INFINITY;
-                    for (int c = 0; c < numCols; c++) {
-                        double val = rowVector.get(c);
-                        if (val > maxVal) {
-                            maxVal = val;
+                    if (f.isElementwise()) {
+                        for (int c = 0; c < cols; c++) {
+                            aRow.set(c, f.apply(zRow.get(c)));
+                        }
+                    } else {
+                        double[] zVals = new double[cols];
+                        double[] outVals = new double[cols];
+                        for (int c = 0; c < cols; c++) {
+                            zVals[c] = zRow.get(c);
+                        }
+                        Activation.softmaxRow(zVals, outVals);
+                        for (int c = 0; c < cols; c++) {
+                            aRow.set(c, outVals[c]);
                         }
                     }
 
-                    double sumExp = 0.0;
-                    for (int c = 0; c < numCols; c++) {
-                        double val = rowVector.get(c);
-                        sumExp += StrictMath.exp(val - maxVal);
+                    if (argmax != null) {
+                        int bestIdx = 0;
+                        double bestVal = aRow.get(0);
+                        for (int c = 1; c < cols; c++) {
+                            double val = aRow.get(c);
+                            if (val > bestVal) {
+                                bestVal = val;
+                                bestIdx = c;
+                            }
+                        }
+                        argmax[r] = bestIdx;
                     }
-
-                    int targetClass = labels[offset + r];
-                    double targetLogit = rowVector.get(targetClass);
-                    double sampleLoss = (maxVal + StrictMath.log(sumExp)) - targetLogit;
-
-                    if (!Double.isFinite(sampleLoss)) {
-                        throw new IllegalStateException("Non-finite loss at row " + r);
-                    }
-
-                    losses.get(r).set(offset, sampleLoss);
-                    // need to understand how losses matrix is structured, assuming it's a column
-                    // vector with one loss per row
                 } finally {
-                    rowVector.readUnlock();
+                    zRow.readUnlock();
                 }
             }
         };
     }
 
+    public static UnitRange loss(SharedMatrix z, int[] labels, int offset, SharedMatrix losses) {
+        return (first, last) -> {
+            for (int r = first; r <= last; r++) {
+                SharedVector rowVector = z.get(r);
+                rowVector.readLock(); // TODO: probably not necessary
+                try {
+                    double max = rowMax(rowVector);
+                    double sumExp = sumExp(rowVector, max);
+
+                    int targetClass = labels[offset + r];
+                    // double targetLogit = ;
+                    double exampleLoss = (max + StrictMath.log(sumExp)) - rowVector.get(targetClass);
+
+                    // TODO: this probably has something to do with E8
+                    if (!Double.isFinite(exampleLoss)) {
+                        throw new IllegalStateException("Non-finite loss at row " + r);
+                    }
+
+                    losses.get(r + offset).set(0, exampleLoss);
+                } finally {
+                    rowVector.readUnlock(); // TODO: probably not necessary
+                }
+            }
+        };
+    }
+
+    private static double rowMax(SharedVector row) {
+        double maxVal = Double.NEGATIVE_INFINITY;
+        for (int c = 0; c < row.length(); c++) {
+            double val = row.get(c);
+            if (val > maxVal) {
+                maxVal = val;
+            }
+        }
+
+        return maxVal;
+    }
+
+    private static double sumExp(SharedVector row, double max) {
+        double sumExp = 0.0;
+        for (int c = 0; c < row.length(); c++) {
+            double val = row.get(c);
+            sumExp += StrictMath.exp(val - max);
+        }
+
+        return sumExp;
+    }
+
     public static UnitRange outgrad(SharedMatrix p, int[] labels, int offset, SharedMatrix g) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int B = p.length();
+            for (int i = first; i <= last; i++) {
+                for (int j = 0; j < p.cols(); j++) {
+                    double P = p.get(i).get(j);
+                    double Y = (labels[offset + i] == j) ? 1.0 : 0.0;
+                    g.get(i).set(j, 1.0 / B * (P - Y));
+                }
+            }
+        };
     }
 
     public static UnitRange wgrad(SharedMatrix aPrev, SharedMatrix g, SharedMatrix dW) {
