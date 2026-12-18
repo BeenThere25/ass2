@@ -225,7 +225,20 @@ public final class Kernels {
     // G_{ℓ−1} = (G_ℓ*W^T_ℓ) ◦ f′_{ℓ−1}
     public static UnitRange backprop(SharedMatrix g, SharedMatrix w, SharedMatrix zPrev, SharedMatrix aPrev,
             Activation fPrev, SharedMatrix gPrev) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            for (int r = first; r <= last; r++) {
+                for (int j = 0; j < gPrev.cols(); j++) {
+                    double sum = 0.0;
+                    SharedVector gRow = g.get(r);
+                    SharedVector gPrevRow = gPrev.get(r);
+                    for (int i = 0; i < w.cols(); i++) {
+                        sum += gRow.get(i) * w.get(j).get(i);
+                    }
+
+                    gPrevRow.set(j, sum);
+                }
+            }
+        };
     }
 
     // p + 1 rows ; units 0, . . . , p − 1 update the rows of Wℓ; unit p updates bℓ
