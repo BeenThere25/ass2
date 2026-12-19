@@ -223,8 +223,8 @@ public final class Kernels {
     }
 
     // G_{ℓ−1} = (G_ℓ*W^T_ℓ) ◦ f′_{ℓ−1}
-    public static UnitRange backprop(SharedMatrix g, SharedMatrix w, SharedMatrix zPrev, SharedMatrix aPrev,
-            Activation fPrev, SharedMatrix gPrev) {
+    public static UnitRange backprop(SharedMatrix g, SharedMatrix w, SharedMatrix zPrev,
+            SharedMatrix aPrev, Activation fPrev, SharedMatrix gPrev) {
         return (first, last) -> {
             for (int r = first; r <= last; r++) {
                 for (int j = 0; j < gPrev.cols(); j++) {
@@ -235,7 +235,8 @@ public final class Kernels {
                         sum += gRow.get(i) * w.get(j).get(i);
                     }
 
-                    gPrevRow.set(j, sum);
+                    double derivative = fPrev.derivative(zPrev.get(r).get(j), aPrev.get(r).get(j));
+                    gPrevRow.set(j, sum * derivative);
                 }
             }
         };
