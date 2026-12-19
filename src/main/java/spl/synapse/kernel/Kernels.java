@@ -243,9 +243,23 @@ public final class Kernels {
     }
 
     // p + 1 rows ; units 0, . . . , p − 1 update the rows of Wℓ; unit p updates bℓ
+    // Wℓ ← Wℓ − η dWℓ, bℓ ← bℓ − η db
     public static UnitRange update(SharedMatrix w, SharedMatrix b, SharedMatrix dW, SharedMatrix db,
             double learningRate) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int p = w.length();
+            for (int r = first; r <= last; r++) {
+                for (int j = 0; j < w.cols(); j++) {
+                    if (r < p) {
+                        double newVal = w.get(r).get(j) - learningRate * dW.get(r).get(j);
+                        w.get(r).set(j, newVal);
+                    } else {
+                        double newVal = b.get(0).get(j) - learningRate * db.get(0).get(j);
+                        b.get(0).set(j, newVal);
+                    }
+                }
+            }
+        };
     }
 
     // ⌈N/32⌉ blocks the sum of each block of 32 losses of the epoch
