@@ -125,7 +125,7 @@ public final class Kernels {
                         throw new IllegalStateException("Non-finite loss at row " + r);
                     }
 
-                    losses.get(r + offset).set(0, exampleLoss);
+                    losses.get(r).set(0, exampleLoss);
                 } finally {
                     rowVector.readUnlock(); // TODO: probably not necessary
                 }
@@ -264,11 +264,33 @@ public final class Kernels {
 
     // ⌈N/32⌉ blocks the sum of each block of 32 losses of the epoch
     public static UnitRange lossPartial(SharedMatrix losses, SharedMatrix blocks) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int N = losses.length();
+            for (int b = first; b <= last; b++) {
+                int rowStart = b * 32;
+                int rowEnd = Math.min(N, rowStart + 32);
+                SharedVector blockRow = blocks.get(b);
+                double sum = 0.0;
+                for (int i = rowStart; i < rowEnd; i++) {
+                    sum += losses.get(i).get(0);
+                }
+                blockRow.set(0, sum);
+            }
+        };
     }
 
     // the epoch loss: the sum of the block sums, divided by N
     public static UnitRange lossCombine(SharedMatrix blocks, int numExamples, SharedMatrix epochLoss) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int numBlocks = blocks.length();
+            SharedVector epochLossRow = epochLoss.get(0);
+            double sum = 0.0;
+            for (int b = 0; b < numBlocks; b++) {
+                // sum of all partial sums (lossPartial) in col j
+                sum += blocks.get(b).get(0);
+            }
+            sum /= numExamples;
+            epochLossRow.set(0, sum);
+        };
     }
 }
