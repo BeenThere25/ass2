@@ -58,11 +58,8 @@ public final class Kernels {
         };
     }
 
+    // TODO: it is possible a should reinitialized here due to change in size
     public static UnitRange activate(SharedMatrix z, SharedMatrix a, Activation f, int[] argmax) {
-        if (f == null) {
-            throw new IllegalArgumentException("Activation cannot be null");
-        }
-
         return (first, last) -> {
             int cols = z.cols();
 
@@ -107,28 +104,22 @@ public final class Kernels {
         };
     }
 
+    //offset = the starting point of the current minibatch
     public static UnitRange loss(SharedMatrix z, int[] labels, int offset, SharedMatrix losses) {
         return (first, last) -> {
             for (int r = first; r <= last; r++) {
                 SharedVector rowVector = z.get(r);
-                rowVector.readLock(); // TODO: probably not necessary
-                try {
-                    double max = rowMax(rowVector);
-                    double sumExp = sumExp(rowVector, max);
-
-                    int targetClass = labels[offset + r];
-                    // double targetLogit = ;
-                    double exampleLoss = (max + StrictMath.log(sumExp)) - rowVector.get(targetClass);
-
-                    // TODO: this probably has something to do with E8
-                    if (!Double.isFinite(exampleLoss)) {
-                        throw new IllegalStateException("Non-finite loss at row " + r);
-                    }
-
-                    losses.get(r).set(0, exampleLoss);
-                } finally {
-                    rowVector.readUnlock(); // TODO: probably not necessary
+                double max = rowMax(rowVector);
+                double sumExp = sumExp(rowVector, max);
+                int targetClass = labels[offset + r];
+                double exampleLoss = (max + StrictMath.log(sumExp)) - rowVector.get(targetClass);
+                // TODO: this probably has something to do with E8
+                if (!Double.isFinite(exampleLoss)) {
+                    throw new IllegalStateException("Non-finite loss at row " + r);
                 }
+
+                losses.get(offset + r).set(0, exampleLoss);
+
             }
         };
     }
@@ -172,12 +163,12 @@ public final class Kernels {
     // zij =sum_k(x_{ik}*w_{kj})
     public static UnitRange wgrad(SharedMatrix aPrev, SharedMatrix g, SharedMatrix dW) {
         return (first, last) -> {
-            int B = g.length();
+            int P = g.length();
             for (int r = first; r <= last; r++) {
                 SharedVector dWRow = dW.get(r);
                 for (int j = 0; j < dW.cols(); j++) {
                     double sum = 0.0;
-                    for (int i = 0; i < B; i++) {
+                    for (int i = 0; i < P; i++) {
                         sum += aPrev.get(i).get(r) * g.get(i).get(j);
                     }
                     dWRow.set(j, sum);
