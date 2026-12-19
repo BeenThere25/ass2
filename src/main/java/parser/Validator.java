@@ -23,11 +23,11 @@ public final class Validator {
         // check and init inputs
         checkMatrix(json.get("inputs"), "inputs");
         double[][] inputs = initMatrix(json.get("inputs"));
-        
-        //init mode
+
+        // init mode
         Mode mode = Mode.fromJson(json.get("mode").asText());
-        
-        //check and init layers
+
+        // check and init layers
         ArrayNode layersJson = (ArrayNode) json.get("layers");
         ArrayList<LayerSpec> layers = new ArrayList<>(layersJson.size());
         for (int i = 0; i < layersJson.size(); i++) {
@@ -37,7 +37,7 @@ public final class Validator {
             checkMatrix(layerjson.get("bias"), SynapseException.layerField(i, "bias"));
             double[][] weights = initMatrix(layerjson.get("weights"));
             double[][] bias = initMatrix(layerjson.get("bias"));
-            
+
             // check and init activation
             String activationString = layerjson.get("activation").asText();
             if (!(activationString.equals(Activation.RELU.jsonName())
@@ -145,7 +145,7 @@ public final class Validator {
             throw SynapseException.malformed();
         }
 
-        if (!json.hasNonNull("inputs")) {
+        if (!json.has("inputs")) {
             throw SynapseException.malformed();
         }
 
@@ -160,22 +160,22 @@ public final class Validator {
 
         for (int i = 0; i < layers.size(); i++) {
             JsonNode layer = layers.get(i);
-            if (!layer.isObject() || !layer.hasNonNull("weights") || !layer.hasNonNull("bias")
+            if (!layer.isObject() || !layer.has("weights") || !layer.has("bias")
                     || !layer.hasNonNull("activation") || !layer.get("activation").isTextual()) {
                 throw SynapseException.malformed();
             }
             if (json.get("mode").asText().equals(Mode.TRAIN.jsonName()) &&
-                    (!json.hasNonNull("labels")
-                            || !json.hasNonNull("learningRate")
-                            || !json.hasNonNull("epochs")
-                            || !json.hasNonNull("batchSize"))) {
+                    (!json.has("labels")
+                            || !json.has("learningRate")
+                            || !json.has("epochs")
+                            || !json.has("batchSize"))) {
                 throw SynapseException.malformed();
             }
         }
     }
 
     private static void checkMatrix(JsonNode matrix, String location) throws SynapseException {
-        if (!matrix.isArray()) {
+        if (matrix.isNull() || !matrix.isArray()) {
             throw SynapseException.invalidMatrix(location);
         }
 
