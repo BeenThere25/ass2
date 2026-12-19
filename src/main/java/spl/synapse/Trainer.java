@@ -164,11 +164,12 @@ public final class Trainer {
 
                         // End-of-epoch full loss aggregation
                         // TODO: check number of units from forum
-                        SharedMatrix blocks = new SharedMatrix((numMiniBatches + BLOCK_SIZE-1)/BLOCK_SIZE, 1);
+                        int blocksNum = (numMiniBatches + BLOCK_SIZE-1)/BLOCK_SIZE;
+                        SharedMatrix blocks = new SharedMatrix(blocksNum, 1);
                         runner.run(
                                         KernelType.LOSS_PARTIAL,
                                         "loss",
-                                        1,
+                                        blocksNum,
                                         Kernels.lossPartial(losses, blocks));
 
                         runner.run(
