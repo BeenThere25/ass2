@@ -11,6 +11,7 @@ public final class Partitioner {
         return Math.max(1, (int) Math.ceil((double) units / (2 * numThreads)));
     }
 
+    // splits the units in a given batch
     public static List<KernelTask> split(int units, int numThreads, UnitRange body) {
         int chunkSize = chunkSize(units, numThreads);
         List<KernelTask> tasks = new java.util.ArrayList<>();
