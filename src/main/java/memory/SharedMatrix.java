@@ -69,6 +69,7 @@ public class SharedMatrix {
         }
         return new SharedMatrix(viewVectors);
     }
+    
 //chack if need th lock and if this is what the func do
     public double[][] readRowMajor() {
         double[][] result = new double[length()][cols()];
