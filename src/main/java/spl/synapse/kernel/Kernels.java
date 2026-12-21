@@ -58,7 +58,6 @@ public final class Kernels {
         };
     }
 
-    // TODO: it is possible a should reinitialized here due to change in size
     public static UnitRange activate(SharedMatrix z, SharedMatrix a, Activation f, int[] argmax) {
         return (first, last) -> {
             int cols = z.cols();

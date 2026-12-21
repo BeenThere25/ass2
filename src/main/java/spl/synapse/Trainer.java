@@ -46,17 +46,22 @@ public final class Trainer {
                 List<LayerSpec> layers = spec.getLayers();
                 final int BLOCK_SIZE = 32;
 
-                //SharedMatrix res = new SharedMatrix(numExamples, layers.get(0).outputWidth());
-                SharedMatrix[] orgWeights = new SharedMatrix[numLayers]; // TODO: should be created inside an epoch
-                                                                         // iteration?
-                SharedMatrix[] orgA = new SharedMatrix[numLayers]; // TODO: should be created inside an epoch
-                SharedMatrix[] orgZ = new SharedMatrix[numLayers]; // TODO: should be created inside an epoch
-                                                                   // iteration?
-                SharedMatrix[] orgBiases = new SharedMatrix[numLayers]; // TODO: should be created inside an epoch
-                                                                        // iteration?
+                int numMiniBatches = (numExamples + batchSize - 1) / batchSize;
+                SharedMatrix[] A = new SharedMatrix[numLayers + 1];
+                SharedMatrix[] Z = new SharedMatrix[numLayers + 1];
+                SharedMatrix[] G = new SharedMatrix[numLayers + 1];
+                SharedMatrix[] W = new SharedMatrix[numLayers + 1];
+                SharedMatrix[] b = new SharedMatrix[numLayers + 1];
+                SharedMatrix[] dW = new SharedMatrix[numLayers + 1];
+                SharedMatrix[] db = new SharedMatrix[numLayers + 1];
                 SharedMatrix[] epochLosses = new SharedMatrix[epochs];
 
-                int numMiniBatches = (numExamples + batchSize - 1) / batchSize;
+                for (int l = 1; l <= numLayers; l++) {
+                        LayerSpec layer = layers.get(l - 1);
+
+                        W[l] = new SharedMatrix(layer.getWeights());
+                        b[l] = new SharedMatrix(layer.getBias());
+                }
 
                 // run the training loop for each epoch and mini-batch
                 for (int epoch = 1; epoch <= epochs; epoch++) {
@@ -66,105 +71,82 @@ public final class Trainer {
                                 int startRow = mb * batchSize;
                                 int endRow = Math.min(startRow + batchSize, numExamples); // not inclusive
                                 int miniBatchRows = endRow - startRow;
-                                SharedMatrix A = inputs.view(startRow, endRow);
-                                SharedMatrix Z = new SharedMatrix(layers.get(0).inputWidth(),
-                                                layers.get(0).outputWidth()); // TODO: might need to be the size of
-                                                                              // examples in rows - if not, need to
-                                                                              // update in kernels
-                                // SharedMatrix Z = res.view(startRow, endRow);
+                                A[0] = inputs.view(startRow, endRow);
                                 runner.setPosition(epoch, mb);
 
                                 // 1. Forward pass: LINEAR and ACTIVATE for each layer l = 1..L
                                 for (int l = 1; l <= numLayers; l++) {
-                                        LayerSpec layerSpec = layers.get(l - 1);
-
-                                        SharedMatrix weights = new SharedMatrix(layerSpec.getWeights());
-                                        SharedMatrix bias = new SharedMatrix(layerSpec.getBias());
-                                        orgWeights[l - 1] = weights;
-                                        orgBiases[l - 1] = bias;
+                                        LayerSpec layer = layers.get(l - 1);
+                                        Z[l] = new SharedMatrix(A[l - 1].length(), W[l].cols());
+                                        A[l] = new SharedMatrix(Z[l].length(), Z[l].cols());
 
                                         int[] argmax = new int[miniBatchRows];
-                                        runner.run(
-                                                        KernelType.LINEAR,
+                                        runner.run(KernelType.LINEAR,
                                                         "layer[" + l + "]",
                                                         miniBatchRows,
-                                                        Kernels.linear(A, weights, bias, Z));
+                                                        Kernels.linear(A[l - 1], W[l], b[l], Z[l]));
 
-                                        runner.run(
-                                                        KernelType.ACTIVATE,
+                                        runner.run(KernelType.ACTIVATE,
                                                         "layer[" + l + "]",
                                                         miniBatchRows,
-                                                        Kernels.activate(Z, A, layerSpec.getActivation(), argmax));
+                                                        Kernels.activate(Z[l], A[l], layer.getActivation(), argmax));
 
-                                        if (l < numLayers) {
-                                                Z = new SharedMatrix(layers.get(l + 1).inputWidth(),
-                                                                layers.get(l + 1).outputWidth());
-                                        }
-
-                                        orgA[l - 1] = A;
-                                        orgZ[l - 1] = Z;
                                 }
 
                                 // 2. Output loss and initial output gradient
                                 runner.run(KernelType.LOSS,
                                                 "loss",
                                                 miniBatchRows,
-                                                Kernels.loss(Z, labels, startRow, losses));
+                                                Kernels.loss(Z[numLayers], labels, startRow, losses));
 
-                                SharedMatrix G = new SharedMatrix(miniBatchRows, A.cols());
+                                G[numLayers] = new SharedMatrix(miniBatchRows, A[numLayers].cols());
                                 runner.run(KernelType.OUTGRAD, "output", miniBatchRows,
-                                                Kernels.outgrad(A, labels, startRow, G));
+                                                Kernels.outgrad(A[numLayers], labels, startRow, G[numLayers]));
 
                                 // 3. Backward pass and parameter updates from layer L down to 1
-                                for (int l = numLayers - 1; l >= 0; l--) {
-
+                                for (int l = numLayers; l > 0; l--) {
                                         LayerSpec layerSpec = layers.get(l);
-                                        int outCols = layerSpec.inputWidth();
-                                        SharedMatrix dw = new SharedMatrix(layerSpec.getWeights());
-                                        SharedMatrix db = new SharedMatrix(layerSpec.getBias());
+                                        dW[l] = new SharedMatrix(layerSpec.getWeights());
+                                        db[l] = new SharedMatrix(layerSpec.getBias());
+                                        int p = dW[l].length();
                                         runner.run(KernelType.WGRAD,
                                                         "layer[" + l + "]",
-                                                        outCols,
-                                                        Kernels.wgrad(orgA[l], G, dw));
+                                                        p,
+                                                        Kernels.wgrad(A[l - 1], G[l], dW[l]));
 
                                         int blocksNum = (miniBatchRows + BLOCK_SIZE - 1) / BLOCK_SIZE;
-                                        SharedMatrix blocks = new SharedMatrix(blocksNum, G.cols());
+                                        SharedMatrix blocks = new SharedMatrix(blocksNum, G[l].cols());
                                         runner.run(KernelType.BGRAD_PARTIAL,
                                                         "layer[" + l + "]",
                                                         blocksNum,
-                                                        Kernels.bgradPartial(G, blocks));
+                                                        Kernels.bgradPartial(G[l], blocks));
 
                                         runner.run(KernelType.BGRAD_COMBINE,
                                                         "layer[" + l + "]",
-                                                        outCols,
-                                                        Kernels.bgradCombine(blocks, db));
+                                                        db[l].cols(),
+                                                        Kernels.bgradCombine(blocks, db[l]));
 
                                         if (l > 1) {
-                                                SharedMatrix prevG = new SharedMatrix(miniBatchRows, dw.length());
+                                                G[l - 1] = new SharedMatrix(A[l].length(), W[l].length());
                                                 runner.run(KernelType.BACKPROP,
                                                                 "layer[" + l + "]",
                                                                 miniBatchRows,
-                                                                Kernels.backprop(G, dw, orgZ[l - 1], orgA[l - 1],
-                                                                                layerSpec.getActivation(), G));
-                                                G = prevG;
+                                                                Kernels.backprop(G[l], W[l], Z[l - 1], A[l - 1],
+                                                                                layers.get(l - 1).getActivation(),
+                                                                                G[l - 1]));
                                         }
 
                                         runner.run(KernelType.UPDATE,
                                                         "layer[" + l + "]",
-                                                        outCols + 1,
-                                                        Kernels.update(orgWeights[l], orgBiases[l], dw, db,
+                                                        p + 1,
+                                                        Kernels.update(W[l], b[l], dW[l], db[l],
                                                                         learningRate));
-
-                                        LayerSpec newLayer = new LayerSpec(orgWeights[l].readRowMajor(),
-                                                        orgBiases[l].readRowMajor(), layerSpec.getActivation());
-                                        layers.set(l, newLayer);
                                 }
 
                         }
 
                         // End-of-epoch full loss aggregation
-                        // TODO: check number of units from forum
-                        int blocksNum = (numMiniBatches + BLOCK_SIZE-1)/BLOCK_SIZE;
+                        int blocksNum = (numMiniBatches + BLOCK_SIZE - 1) / BLOCK_SIZE;
                         SharedMatrix blocks = new SharedMatrix(blocksNum, 1);
                         runner.run(
                                         KernelType.LOSS_PARTIAL,
@@ -177,8 +159,10 @@ public final class Trainer {
                                         "loss",
                                         1,
                                         Kernels.lossCombine(blocks, numExamples, losses));
+                        epochLosses[epoch - 1] = losses;
                 }
 
-                return OutputWriter.training(Arrays.asList(epochLosses), Arrays.asList(orgWeights), Arrays.asList(orgBiases));
+                return OutputWriter.training(Arrays.asList(epochLosses), Arrays.asList(W),
+                                Arrays.asList(b));
         }
 }
