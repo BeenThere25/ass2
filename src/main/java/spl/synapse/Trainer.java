@@ -56,9 +56,10 @@ public final class Trainer {
                 SharedMatrix[] db = new SharedMatrix[numLayers + 1];
                 SharedMatrix[] epochLosses = new SharedMatrix[epochs];
 
+                // init initial weights and biases once
+                // so in future epochs they rely on updated values computed in the prev epoch
                 for (int l = 1; l <= numLayers; l++) {
                         LayerSpec layer = layers.get(l - 1);
-
                         W[l] = new SharedMatrix(layer.getWeights());
                         b[l] = new SharedMatrix(layer.getBias());
                 }
@@ -105,9 +106,9 @@ public final class Trainer {
 
                                 // 3. Backward pass and parameter updates from layer L down to 1
                                 for (int l = numLayers; l > 0; l--) {
-                                        LayerSpec layerSpec = layers.get(l);
-                                        dW[l] = new SharedMatrix(layerSpec.getWeights());
-                                        db[l] = new SharedMatrix(layerSpec.getBias());
+                                        LayerSpec layer = layers.get(l - 1);
+                                        dW[l] = new SharedMatrix(layer.getWeights());
+                                        db[l] = new SharedMatrix(layer.getBias());
                                         int p = dW[l].length();
                                         runner.run(KernelType.WGRAD,
                                                         "layer[" + l + "]",
@@ -146,7 +147,7 @@ public final class Trainer {
                         }
 
                         // End-of-epoch full loss aggregation
-                        int blocksNum = (numMiniBatches + BLOCK_SIZE - 1) / BLOCK_SIZE;
+                        int blocksNum = (numExamples + BLOCK_SIZE - 1) / BLOCK_SIZE;
                         SharedMatrix blocks = new SharedMatrix(blocksNum, 1);
                         runner.run(
                                         KernelType.LOSS_PARTIAL,
@@ -162,7 +163,7 @@ public final class Trainer {
                         epochLosses[epoch - 1] = losses;
                 }
 
-                return OutputWriter.training(Arrays.asList(epochLosses), Arrays.asList(W),
-                                Arrays.asList(b));
+                return OutputWriter.training(Arrays.asList(epochLosses), Arrays.asList(W).subList(1, W.length),
+                                Arrays.asList(b).subList(1, b.length));
         }
 }
