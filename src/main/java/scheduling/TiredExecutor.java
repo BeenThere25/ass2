@@ -47,7 +47,7 @@ public class TiredExecutor {
             }
             freshestWorker.newTask(task);
         }
-        synchronized (this) { //todo: isn't it a join?
+        synchronized (this) { 
             while (pending > 0) {
                 wait();
             }
