@@ -60,11 +60,11 @@ public class SharedMatrix {
     }
 
     public SharedMatrix view(int from, int to) {
-        if (from < 0 || to > vectors.length || from >= to) {
+        if (from < 0 || to > vectors.length || from > to) {
             throw new IllegalArgumentException("Invalid view range");
         }
-        SharedVector[] viewVectors = new SharedVector[to - from];
-        for (int i = from; i < to; i++) {
+        SharedVector[] viewVectors = new SharedVector[to - from + 1];
+        for (int i = from; i <= to; i++) {
             viewVectors[i - from] = vectors[i];
         }
         return new SharedMatrix(viewVectors);
