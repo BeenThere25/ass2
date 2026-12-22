@@ -26,7 +26,7 @@ public final class Kernels {
         SharedVector biasRow = b.get(0);
         biasRow.readLock();
         try {
-            for (int r = first; r < last; r++) {
+            for (int r = first; r <= last; r++) {
                 SharedVector aRow = a.get(r);
                 SharedVector zRow = z.get(r);
 
@@ -62,7 +62,7 @@ public final class Kernels {
     return (first, last) -> {
         int cols = z.cols();
 
-        for (int r = first; r < last; r++) {
+        for (int r = first; r <= last; r++) {
             SharedVector zRow = z.get(r);
             SharedVector aRow = a.get(r);
 
@@ -107,7 +107,7 @@ public final class Kernels {
         return (first, last) -> {
             int numCols = z.cols();
 
-            for (int r = first; r < last; r++) {
+            for (int r = first; r <= last; r++) {
                 SharedVector rowVector = z.get(r);
                 rowVector.readLock();
                 try {

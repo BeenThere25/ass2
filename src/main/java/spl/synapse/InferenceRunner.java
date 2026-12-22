@@ -40,10 +40,12 @@ public final class InferenceRunner {
             UnitRange linearBody = Kernels.linear(a, w, b, z);
             runner.run(KernelType.LINEAR, target, numExamples, linearBody);
 
+            a = new SharedMatrix(numExamples, outWidth);
+
             UnitRange activateBody = Kernels.activate(z, a, layer.getActivation(), argmax);
             runner.run(KernelType.ACTIVATE, target, numExamples, activateBody);
 
-            a=z;
+            //a=z;
 
             if (lastLayer) {
                 return OutputWriter.inference(a, argmax);

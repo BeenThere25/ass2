@@ -87,8 +87,13 @@ public class SharedVector {
 
     public double[] toArray() {
         double[] copy = new double[vector.length];
+        readLock();
+        try {
         for (int i = 0; i < vector.length; i++) {
             copy[i] = vector[i];
+        }
+        } finally {
+            readUnlock();
         }
         return copy;
     }

@@ -31,7 +31,7 @@ public class SharedMatrix {
 
     public SharedMatrix(double[][] matrix) {
         this.vectors = new SharedVector[matrix.length];
-        for (int i = 0; i < matrix[0].length; i++) {
+        for (int i = 0; i < matrix.length; i++) {
             vectors[i] = new SharedVector(matrix[i]);
         }
     }
@@ -69,7 +69,7 @@ public class SharedMatrix {
         }
         return new SharedMatrix(viewVectors);
     }
-    
+
 //chack if need th lock and if this is what the func do
     public double[][] readRowMajor() {
         double[][] result = new double[length()][cols()];
