@@ -83,12 +83,12 @@ public final class Trainer {
 
                                         int[] argmax = new int[miniBatchRows];
                                         runner.run(KernelType.LINEAR,
-                                                        "layer[" + l + "]",
+                                                        "layer[" + (l - 1) + "]",
                                                         miniBatchRows,
                                                         Kernels.linear(A[l - 1], W[l], b[l], Z[l]));
 
                                         runner.run(KernelType.ACTIVATE,
-                                                        "layer[" + l + "]",
+                                                        "layer[" + (l - 1) + "]",
                                                         miniBatchRows,
                                                         Kernels.activate(Z[l], A[l], layer.getActivation(), argmax));
 
@@ -98,7 +98,8 @@ public final class Trainer {
                                 runner.run(KernelType.LOSS,
                                                 "loss",
                                                 miniBatchRows,
-                                                Kernels.loss(Z[numLayers], labels, startRow, losses));
+                                                Kernels.loss(Z[numLayers], labels, startRow,
+                                                                losses.view(startRow, endRow)));
 
                                 G[numLayers] = new SharedMatrix(miniBatchRows, A[numLayers].cols());
                                 runner.run(KernelType.OUTGRAD, "output", miniBatchRows,
@@ -111,26 +112,26 @@ public final class Trainer {
                                         db[l] = new SharedMatrix(layer.getBias());
                                         int p = dW[l].length();
                                         runner.run(KernelType.WGRAD,
-                                                        "layer[" + l + "]",
+                                                        "layer[" + (l - 1) + "]",
                                                         p,
                                                         Kernels.wgrad(A[l - 1], G[l], dW[l]));
 
                                         int blocksNum = (miniBatchRows + BLOCK_SIZE - 1) / BLOCK_SIZE;
                                         SharedMatrix blocks = new SharedMatrix(blocksNum, G[l].cols());
                                         runner.run(KernelType.BGRAD_PARTIAL,
-                                                        "layer[" + l + "]",
+                                                        "layer[" + (l - 1) + "]",
                                                         blocksNum,
                                                         Kernels.bgradPartial(G[l], blocks));
 
                                         runner.run(KernelType.BGRAD_COMBINE,
-                                                        "layer[" + l + "]",
+                                                        "layer[" + (l - 1) + "]",
                                                         db[l].cols(),
                                                         Kernels.bgradCombine(blocks, db[l]));
 
                                         if (l > 1) {
                                                 G[l - 1] = new SharedMatrix(A[l].length(), W[l].length());
                                                 runner.run(KernelType.BACKPROP,
-                                                                "layer[" + l + "]",
+                                                                "layer[" + (l - 1) + "]",
                                                                 miniBatchRows,
                                                                 Kernels.backprop(G[l], W[l], Z[l - 1], A[l - 1],
                                                                                 layers.get(l - 1).getActivation(),
@@ -138,7 +139,7 @@ public final class Trainer {
                                         }
 
                                         runner.run(KernelType.UPDATE,
-                                                        "layer[" + l + "]",
+                                                        "layer[" + (l - 1) + "]",
                                                         p + 1,
                                                         Kernels.update(W[l], b[l], dW[l], db[l],
                                                                         learningRate));
