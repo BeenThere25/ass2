@@ -11,8 +11,6 @@ import spl.synapse.Activation;
 
 public final class Validator {
 
-    Validator validator = new Validator();
-
     private Validator() {
     }
 
