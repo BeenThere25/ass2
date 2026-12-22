@@ -62,15 +62,14 @@ public final class SchedulingLog implements Closeable {
         if (closed || tasks == null || tasks.isEmpty()) {
             return;
         }
-
+        
+        //TODO
+        //just to make sure that the task sorted by their id it  not necessary
         // Copy before sorting so the caller's list order is not mutated
         List<KernelTask> sorted = new ArrayList<>(tasks);
         sorted.sort(Comparator.comparingInt(KernelTask::getIndex));
 
-        // Escape shared batch metadata once outside the task loop
-        String escapedTarget = csvEscape(target);
-        String kernelName = kernel == null ? "" : kernel.name();
-
+    
         try {
             for (KernelTask t : sorted) {
                 // Skip tasks that were cancelled or never executed
@@ -80,8 +79,8 @@ public final class SchedulingLog implements Closeable {
                 writer.write(batch + ","
                         + epoch + ","
                         + step + ","
-                        + csvEscape(kernelName) + ","
-                        + escapedTarget + ","
+                        + kernel.logName() + ","
+                        + target + ","
                         + t.getIndex() + ","
                         + t.getWorkerId() + ","
                         + t.getFirst() + ","
@@ -102,6 +101,8 @@ public final class SchedulingLog implements Closeable {
             return;
         }
 
+        //TODO
+        //just to make sure that the workers are not null and sorted by their id it  not necessary
         // Drop null slots and order workers deterministically by ID
         List<TiredThread> sorted = new ArrayList<>();
         for (TiredThread w : workers) {
@@ -110,8 +111,9 @@ public final class SchedulingLog implements Closeable {
             }
         }
         sorted.sort(Comparator.comparingInt(TiredThread::getWorkerId));
-
         workerRows.clear();
+
+
         if (sorted.isEmpty()) {
             formattedFairness = "0";
             return;
@@ -179,6 +181,7 @@ public final class SchedulingLog implements Closeable {
             return "0";
         }
 
+        // Converts the double to BigDecimal and rounds to 6 decimal places using HALF_UP
         BigDecimal scaled = BigDecimal.valueOf(value)
                 .setScale(6, RoundingMode.HALF_UP);
 
@@ -190,20 +193,5 @@ public final class SchedulingLog implements Closeable {
         return scaled.stripTrailingZeros().toPlainString();
     }
 
-    //just a chack can be removed after tests
-    // Quotes CSV fields containing commas, quotes, or line breaks using RFC-4180
-    // doubling
-    private static String csvEscape(String value) {
-        if (value == null) {
-            return "";
-        }
-        boolean needsQuotes = value.indexOf(',') >= 0
-                || value.indexOf('"') >= 0
-                || value.indexOf('\n') >= 0
-                || value.indexOf('\r') >= 0;
-        if (!needsQuotes) {
-            return value;
-        }
-        return '"' + value.replace("\"", "\"\"") + '"';
-    }
+  
 }
