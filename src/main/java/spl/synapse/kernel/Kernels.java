@@ -82,7 +82,7 @@ public final class Kernels {
         return (first, last) -> {
             for (int r = first; r <= last; r++) {
                 SharedVector rowVector = z.get(r);
-                SharedVector lossRow = losses.get(offset + r);
+                SharedVector lossRow = losses.get(r);
 
                 double max = rowMax(rowVector);
                 double sumExp = sumExp(rowVector, max);
