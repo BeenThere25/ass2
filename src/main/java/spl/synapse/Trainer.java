@@ -72,7 +72,7 @@ public final class Trainer {
                                 int startRow = mb * batchSize;
                                 int endRow = Math.min(startRow + batchSize, numExamples); // not inclusive
                                 int miniBatchRows = endRow - startRow;
-                                A[0] = inputs.view(startRow, endRow);
+                                A[0] = inputs.view(startRow, endRow - 1);
                                 runner.setPosition(epoch, mb);
 
                                 // 1. Forward pass: LINEAR and ACTIVATE for each layer l = 1..L
