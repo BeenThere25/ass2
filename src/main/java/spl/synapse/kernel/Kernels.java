@@ -5,69 +5,46 @@ import memory.SharedMatrix;
 import memory.SharedVector;
 
 public final class Kernels {
-    public static final int BLOCK = 32;
+    private static final int BLOCK = 32;
 
     private Kernels() {
-        
     }
 
-// All arithmetic is performed by kernels. A kernel is a type of computation, and every execution
-// of a kernel is one batch of tasks submitted to the thread pool. Each batch is divided into units
-// (rows, blocks or columns, depending on the kernel), and every task computes a contiguous range of
-// units. Table 4 lists the kernels; B is the number of examples in the current batch, and layer ℓ has
-// Wℓ ∈ R
-// p×d
-
     public static UnitRange linear(SharedMatrix a, SharedMatrix w, SharedMatrix b, SharedMatrix z) {
-    return (first, last) -> {
-        int inCols = a.cols();
-        int outCols = w.cols();
+        return (first, last) -> {
+            int inCols = a.cols();
+            int outCols = w.cols();
 
-        SharedVector biasRow = b.get(0);
-        biasRow.readLock();
-        try {
+            SharedVector biasRow = b.get(0);
+            SharedVector[] wRows = new SharedVector[inCols];
+            for (int k = 0; k < inCols; k++) {
+                wRows[k] = w.get(k);
+            }
+
             for (int r = first; r <= last; r++) {
                 SharedVector aRow = a.get(r);
                 SharedVector zRow = z.get(r);
 
-                aRow.readLock();
-                try {
-                    for (int j = 0; j < outCols; j++) {
-                        double sum = biasRow.get(j);
-                        for (int k = 0; k < inCols; k++) {
-                            w.get(k).readLock();
-                            try {
-                                sum += aRow.get(k) * w.get(k).get(j);
-                            } finally {
-                                w.get(k).readUnlock();
-                            }
-                        }
-                        zRow.set(j, sum);
+                for (int j = 0; j < outCols; j++) {
+                    double sum = 0.0;
+                    for (int k = 0; k < inCols; k++) {
+                        sum += aRow.get(k) * wRows[k].get(j);
                     }
-                } finally {
-                    aRow.readUnlock();
+                    sum += biasRow.get(j);
+                    zRow.set(j, sum);
                 }
             }
-        } finally {
-            biasRow.readUnlock();
-        }
-    };
-}
-
-    public static UnitRange activate(SharedMatrix z, SharedMatrix a, Activation f, int[] argmax) {
-        if (f == null) {
-        throw new IllegalArgumentException("Activation cannot be null");
+        };
     }
 
-    return (first, last) -> {
-        int cols = z.cols();
+    public static UnitRange activate(SharedMatrix z, SharedMatrix a, Activation f, int[] argmax) {
+        return (first, last) -> {
+            int cols = z.cols();
 
-        for (int r = first; r <= last; r++) {
-            SharedVector zRow = z.get(r);
-            SharedVector aRow = a.get(r);
+            for (int r = first; r <= last; r++) {
+                SharedVector zRow = z.get(r);
+                SharedVector aRow = a.get(r);
 
-            zRow.readLock();
-            try {
                 if (f.isElementwise()) {
                     for (int c = 0; c < cols; c++) {
                         aRow.set(c, f.apply(zRow.get(c)));
@@ -96,84 +73,201 @@ public final class Kernels {
                     }
                     argmax[r] = bestIdx;
                 }
-            } finally {
-                zRow.readUnlock();
             }
-        }
-    };
+        };
     }
 
+    // offset = the starting point of the current minibatch
     public static UnitRange loss(SharedMatrix z, int[] labels, int offset, SharedMatrix losses) {
         return (first, last) -> {
-            int numCols = z.cols();
-
             for (int r = first; r <= last; r++) {
                 SharedVector rowVector = z.get(r);
-                rowVector.readLock();
-                try {
-                    double maxVal = Double.NEGATIVE_INFINITY;
-                    for (int c = 0; c < numCols; c++) {
-                        double val = rowVector.get(c);
-                        if (val > maxVal) {
-                            maxVal = val;
-                        }
-                    }
+                SharedVector lossRow = losses.get(r);
 
-                    double sumExp = 0.0;
-                    for (int c = 0; c < numCols; c++) {
-                        double val = rowVector.get(c);
-                        sumExp += StrictMath.exp(val - maxVal);
-                    }
+                double max = rowMax(rowVector);
+                double sumExp = sumExp(rowVector, max);
+                int targetClass = labels[offset + r];
+                double exampleLoss = (max + StrictMath.log(sumExp)) - rowVector.get(targetClass);
+                lossRow.set(0, exampleLoss);
+            }
+        };
+    }
 
-                    int targetClass = labels[offset + r];
-                    double targetLogit = rowVector.get(targetClass);
-                    double sampleLoss = (maxVal + StrictMath.log(sumExp)) - targetLogit;
+    private static double rowMax(SharedVector row) {
+        double maxVal = Double.NEGATIVE_INFINITY;
+        for (int c = 0; c < row.length(); c++) {
+            double val = row.get(c);
+            if (val > maxVal) {
+                maxVal = val;
+            }
+        }
+        return maxVal;
+    }
 
-                    if (!Double.isFinite(sampleLoss)) {
-                        throw new IllegalStateException("Non-finite loss at row " + r);
-                    }
+    private static double sumExp(SharedVector row, double max) {
+        double sumExp = 0.0;
+        for (int c = 0; c < row.length(); c++) {
+            double val = row.get(c);
+            sumExp += StrictMath.exp(val - max);
+        }
+        return sumExp;
+    }
 
-                    losses.get(r).set(offset, sampleLoss);
-                    // need to understand how losses matrix is structured, assuming it's a column
-                    // vector with one loss per row
-                } finally {
-                    rowVector.readUnlock();
+    public static UnitRange outgrad(SharedMatrix p, int[] labels, int offset, SharedMatrix g) {
+        return (first, last) -> {
+            int B = p.length();
+            for (int i = first; i <= last; i++) {
+                SharedVector pRow = p.get(i);
+                SharedVector gRow = g.get(i);
+                int target = labels[offset + i];
+
+                for (int j = 0; j < p.cols(); j++) {
+                    double P = pRow.get(j);
+                    double Y = (target == j) ? 1.0 : 0.0;
+                    gRow.set(j, (1.0 / B) * (P - Y));
                 }
             }
         };
     }
 
-    public static UnitRange outgrad(SharedMatrix p, int[] labels, int offset, SharedMatrix g) {
-        throw new UnsupportedOperationException("Not implemented");
-    }
-
+    // dW_l = A^T_{l-1} G_l
     public static UnitRange wgrad(SharedMatrix aPrev, SharedMatrix g, SharedMatrix dW) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int P = g.length();
+            SharedVector[] aRows = new SharedVector[P];
+            SharedVector[] gRows = new SharedVector[P];
+            for (int i = 0; i < P; i++) {
+                aRows[i] = aPrev.get(i);
+                gRows[i] = g.get(i);
+            }
+
+            for (int r = first; r <= last; r++) {
+                SharedVector dWRow = dW.get(r);
+                for (int j = 0; j < dW.cols(); j++) {
+                    double sum = 0.0;
+                    for (int i = 0; i < P; i++) {
+                        sum += aRows[i].get(r) * gRows[i].get(j);
+                    }
+                    dWRow.set(j, sum);
+                }
+            }
+        };
     }
 
+    // ceil(B/32) blocks; column sums of each block of 32 rows of G_l
     public static UnitRange bgradPartial(SharedMatrix g, SharedMatrix blocks) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int B = g.length();
+            int cols = g.cols();
+            for (int b = first; b <= last; b++) {
+                int rowStart = b * BLOCK;
+                int rowEnd = Math.min(B, rowStart + BLOCK);
+                SharedVector blockRow = blocks.get(b);
+
+                for (int j = 0; j < cols; j++) {
+                    double sum = 0.0;
+                    for (int i = rowStart; i < rowEnd; i++) {
+                        sum += g.get(i).get(j);
+                    }
+                    blockRow.set(j, sum);
+                }
+            }
+        };
     }
 
+    // d columns db_l: the sum of the block sums
     public static UnitRange bgradCombine(SharedMatrix blocks, SharedMatrix db) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int numBlocks = blocks.length();
+            SharedVector dbRow = db.get(0);
+
+            for (int j = first; j <= last; j++) {
+                double sum = 0.0;
+                for (int b = 0; b < numBlocks; b++) {
+                    sum += blocks.get(b).get(j);
+                }
+                dbRow.set(j, sum);
+            }
+        };
     }
 
-    public static UnitRange backprop(SharedMatrix g, SharedMatrix w, SharedMatrix zPrev, SharedMatrix aPrev,
-            Activation fPrev, SharedMatrix gPrev) {
-        throw new UnsupportedOperationException("Not implemented");
+    // G_{l-1} = (G_l * W^T_l) o f'_{l-1}
+    public static UnitRange backprop(SharedMatrix g, SharedMatrix w, SharedMatrix zPrev,
+            SharedMatrix aPrev, Activation fPrev, SharedMatrix gPrev) {
+        return (first, last) -> {
+            for (int r = first; r <= last; r++) {
+                SharedVector gRow = g.get(r);
+                SharedVector zPrevRow = zPrev.get(r);
+                SharedVector aPrevRow = aPrev.get(r);
+                SharedVector gPrevRow = gPrev.get(r);
+
+                for (int j = 0; j < gPrev.cols(); j++) {
+                    double sum = 0.0;
+                    for (int i = 0; i < w.cols(); i++) {
+                        sum += gRow.get(i) * w.get(j).get(i);
+                    }
+                    double derivative = fPrev.derivative(zPrevRow.get(j), aPrevRow.get(j));
+                    gPrevRow.set(j, sum * derivative);
+                }
+            }
+        };
     }
 
+    // p + 1 rows; units 0..p-1 update W_l, unit p updates b_l
     public static UnitRange update(SharedMatrix w, SharedMatrix b, SharedMatrix dW, SharedMatrix db,
             double learningRate) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int p = w.length();
+            for (int r = first; r <= last; r++) {
+                if (r < p) {
+                    SharedVector wRow = w.get(r);
+                    SharedVector dWRow = dW.get(r);
+                    for (int j = 0; j < w.cols(); j++) {
+                        double newVal = wRow.get(j) - learningRate * dWRow.get(j);
+                        wRow.set(j, newVal);
+                    }
+                } else {
+                    SharedVector bRow = b.get(0);
+                    SharedVector dbRow = db.get(0);
+                    for (int j = 0; j < w.cols(); j++) {
+                        double newVal = bRow.get(j) - learningRate * dbRow.get(j);
+                        bRow.set(j, newVal);
+                    }
+                }
+            }
+        };
     }
 
+    // ceil(N/32) blocks; sum of each block of 32 losses of the epoch
     public static UnitRange lossPartial(SharedMatrix losses, SharedMatrix blocks) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int N = losses.length();
+            for (int b = first; b <= last; b++) {
+                int rowStart = b * BLOCK;
+                int rowEnd = Math.min(N, rowStart + BLOCK);
+                SharedVector blockRow = blocks.get(b);
+
+                double sum = 0.0;
+                for (int i = rowStart; i < rowEnd; i++) {
+                    sum += losses.get(i).get(0);
+                }
+                blockRow.set(0, sum);
+            }
+        };
     }
 
+    // the epoch loss: the sum of the block sums, divided by N
     public static UnitRange lossCombine(SharedMatrix blocks, int numExamples, SharedMatrix epochLoss) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int numBlocks = blocks.length();
+            SharedVector epochLossRow = epochLoss.get(0);
+
+            double sum = 0.0;
+            for (int b = 0; b < numBlocks; b++) {
+                sum += blocks.get(b).get(0);
+            }
+            sum /= numExamples;
+            epochLossRow.set(0, sum);
+        };
     }
 }

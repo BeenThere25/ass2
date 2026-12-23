@@ -42,7 +42,7 @@ public class ValidatorTest {
     Path tempDir;
 
     private ObjectNode loadBaseJson(Mode mode) throws IOException {
-        String resourcePath = mode == Mode.TRAIN ? "/valid_train.json"
+        String resourcePath = mode == Mode.TRAIN ? "/valid_train2.json"
                 : "/valid_infer.json";
         try (InputStream in = ValidatorTest.class.getResourceAsStream(resourcePath)) {
             if (in == null) {
@@ -336,6 +336,7 @@ public class ValidatorTest {
     }
 
     @Tag("E1")
+    @ParameterizedTest
     @ValueSource(strings = { "labels", "learningRate", "epochs", "batchSize" })
     void testMissingRequiredTrainFields(String field) throws IOException {
         ObjectNode config = loadBaseJson(Mode.TRAIN);
@@ -554,6 +555,133 @@ public class ValidatorTest {
 
         assertSynapseException(() -> Validator.validate(path),
                 "E6", "inputs",
+                "invalid matrix");
+    }
+
+    @Test
+    @Tag("E6")
+    @Tag("inputs-E6")
+    void testInputsIsNull() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        config.putNull("inputs");
+        Path path = writeTempJson("inputs_is_null.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E6", "inputs",
+                "invalid matrix");
+    }
+
+    @Test
+    @Tag("E6")
+    @Tag("inputs-E6")
+    void testInputsRowIsNull() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ArrayNode inputs = (ArrayNode) config.get("inputs");
+        inputs.set(1, MAPPER.nullNode());
+        Path path = writeTempJson("inputs_row_is_null.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E6", "inputs",
+                "invalid matrix");
+    }
+
+    @Test
+    @Tag("E6")
+    @Tag("inputs-E6")
+    void testInputsNullElement() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ArrayNode input = (ArrayNode) config.get("inputs").get(1);
+        input.set(1, MAPPER.nullNode());
+        Path path = writeTempJson("inputs_element_is_null.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E6", "inputs",
+                "invalid matrix");
+    }
+
+    @Test
+    @Tag("E6")
+    @Tag("weights-E6")
+    void testWeightsIsNull() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ((ObjectNode) config.get("layers").get(1)).putNull("weights");
+        Path path = writeTempJson("weights_is_null.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E6", "layers[1].weights",
+                "invalid matrix");
+    }
+
+    @Test
+    @Tag("E6")
+    @Tag("weights-E6")
+    void testWeightsRowIsNull() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ObjectNode layer = (ObjectNode) ((ArrayNode) config.get("layers")).get(0);
+        ArrayNode weights = (ArrayNode) layer.get("weights");
+        weights.set(0, MAPPER.nullNode());
+        Path path = writeTempJson("weights_row_is_null.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E6", "layers[0].weights",
+                "invalid matrix");
+    }
+
+    @Test
+    @Tag("E6")
+    @Tag("weights-E6")
+    void testWeightsNullElement() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ObjectNode layer = (ObjectNode) ((ArrayNode) config.get("layers")).get(1);
+        ArrayNode weight = (ArrayNode) layer.get("weights").get(0);
+        weight.set(1, MAPPER.nullNode());
+        Path path = writeTempJson("weights_element_is_null.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E6", "layers[1].weights",
+                "invalid matrix");
+    }
+
+    @Test
+    @Tag("E6")
+    @Tag("bias-E6")
+    void testBiasIsNull() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ((ObjectNode) config.get("layers").get(1)).putNull("bias");
+        Path path = writeTempJson("bias_is_null.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E6", "layers[1].bias",
+                "invalid matrix");
+    }
+
+    @Test
+    @Tag("E6")
+    @Tag("bias-E6")
+    void testBiasRowIsNull() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ObjectNode layer = (ObjectNode) ((ArrayNode) config.get("layers")).get(0);
+        ArrayNode bias = (ArrayNode) layer.get("bias");
+        bias.set(0, MAPPER.nullNode());
+        Path path = writeTempJson("bias_row_is_null.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E6", "layers[0].bias",
+                "invalid matrix");
+    }
+
+    @Test
+    @Tag("E6")
+    @Tag("bias-E6")
+    void testBiasNullElement() throws IOException {
+        ObjectNode config = loadBaseJson(Mode.TRAIN);
+        ObjectNode layer = (ObjectNode) ((ArrayNode) config.get("layers")).get(0);
+        ArrayNode biasRow = (ArrayNode) layer.get("bias").get(0);
+        biasRow.set(0, MAPPER.nullNode());
+        Path path = writeTempJson("bias_element_is_null.json", config);
+
+        assertSynapseException(() -> Validator.validate(path),
+                "E6", "layers[0].bias",
                 "invalid matrix");
     }
 

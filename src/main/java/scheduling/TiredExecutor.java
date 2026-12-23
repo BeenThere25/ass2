@@ -49,7 +49,7 @@ public class TiredExecutor {
             freshestWorker.newTask(task);
             
         }
-        synchronized (this) {
+        synchronized (this) { 
             while (pending > 0) {
                 wait();
             }
