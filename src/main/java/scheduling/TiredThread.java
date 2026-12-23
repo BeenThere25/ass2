@@ -56,7 +56,7 @@ public class TiredThread extends Thread implements Comparable<TiredThread> {
     public void shutdown() throws InterruptedException {
         alive = false;
         handoff.put(POISON_PILL);
-        join();//check if needed
+        join();
     }
 
     @Override
