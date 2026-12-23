@@ -1,0 +1,24 @@
+{
+  "machine": {
+    "cpu": "<CPU model>",
+    "cores": "<number>",
+    "os": "<operating system>",
+    "java": "<java -version>"
+  },
+  "runs": [
+    { "threads": 1, "seconds": "<time>", "speedup": 1, "fairness": "<score>" },
+    { "threads": 2, "seconds": "<time>", "speedup": "<x>", "fairness": "<score>" },
+    { "threads": 4, "seconds": "<time>", "speedup": "<x>", "fairness": "<score>" },
+    { "threads": 8, "seconds": "<time>", "speedup": "<x>", "fairness": "<score>" }
+  ],
+  "speedupExplanation": "<text>",
+  "determinism": "The output is deterministic because there is no part in the exececution where 2 threads write to the same cell in a matrix at the same time, and reading is always done from resources that don't change in this step. The division into mini-batches makes sure that in no step of the training does a calculation is performed on the same element. SubmitAll waits for the tasks to return before continuing, and so you never touch a value while it is changing.  ",
+  "visibility": "The SubmitAll method waits for all tasks to finish before starting the next batch.",
+  "raceCondition": {
+    "file": "/workspace/src/main/java/scheduling/TiredExecutor.java",
+    "line": "52", //TODO: check id still line 52 after finishing everything else
+    "interleaving": "Without the synchronized block in line 52, the main thread that calls submitAll() could have read (pending > 0) and enter into the loop, and before reaching the wait(), a finishing task could have updated pending (pending--) and notifyAll(), without the main thread waiting yet. The main thread enters a blocked state until another thread finishes or it remains blocked forever."
+  },
+  "sharedTensors": "Due to the happens-before relations between batches, as detailed in the previous entries, no element is being read in a batch where it is also written and vice versa.",
+  "shutdownAndCancellation": "<text>"
+}
