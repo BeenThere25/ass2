@@ -2,6 +2,8 @@ package scheduling;
 
 import java.util.List;
 
+import parser.SynapseException;
+
 public class TiredExecutor {
     private final TiredThread[] workers;
 
@@ -10,9 +12,6 @@ public class TiredExecutor {
     private int pending;
 
     private volatile boolean isShutdown = false;
-//need to check if  ia added this 
-    // private static final Runnable POISON_PILL = () -> {
-    // };
 
     public TiredExecutor(int numThreads) {
         if (numThreads <= 0) {
@@ -30,7 +29,7 @@ public class TiredExecutor {
 //TODO
     public void submitAll(List<Runnable> tasks) throws InterruptedException {
         for (Runnable task : tasks) {
-            TiredThread freshestWorker = null;
+            TiredThread freshestWorker = null; 
 
             synchronized (this) {
                 while (idle.isEmpty()) {
@@ -46,7 +45,10 @@ public class TiredExecutor {
                 idle.remove(freshestWorker);
                 pending++;
             }
-            freshestWorker.newTask(task);
+            
+                freshestWorker.newTask(task);
+            
+           
             
         }
         synchronized (this) { 

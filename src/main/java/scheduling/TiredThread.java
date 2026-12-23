@@ -61,7 +61,7 @@ public class TiredThread extends Thread implements Comparable<TiredThread> {
 
     @Override
     public void run() {
-        while (true) {
+        while (alive) {
             Runnable taskToRun;
             try {
                 taskToRun = handoff.take();
@@ -71,6 +71,7 @@ public class TiredThread extends Thread implements Comparable<TiredThread> {
             }
 
             if (taskToRun == POISON_PILL) {
+                alive=false;
                 return;
             }
 
