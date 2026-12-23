@@ -70,18 +70,18 @@ public class SharedMatrix {
         return new SharedMatrix(viewVectors);
     }
 
-    // chack if need th lock and if this is what the func do
+//chack if need th lock and if this is what the func do
     public double[][] readRowMajor() {
         double[][] result = new double[length()][cols()];
-        for (int i = 0; i < vectors.length; i++) {
-            SharedVector row = vectors[i];
-            row.readLock();
-            try {
-                result[i] = row.toArray();
-            } finally {
-                row.readUnlock();
-            }
-        }
-        return result;
+    for (int i = 0; i < vectors.length; i++) {
+        SharedVector row = vectors[i];
+        // row.readLock();
+        // try {
+             result[i] = row.toArray();
+        // } finally {
+        //     row.readUnlock();
+        // }
+    }
+    return result;
     }
 }

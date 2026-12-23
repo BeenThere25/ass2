@@ -2,6 +2,12 @@ package memory;
 
 import java.util.concurrent.atomic.AtomicLong;
 
+// Replaces the manual reader/writer counters and monitor wait/notify calls with ReentrantReadWriteLock.
+// Allows multiple worker threads to read concurrently while guaranteeing exclusive access for writers.
+// Prevents IllegalMonitorStateException and broken interrupt handling during lock acquisition.
+// Pairs naturally with try/finally unlocking and deterministic lock ordering by vector id to avoid deadlocks.
+import java.util.concurrent.locks.ReentrantReadWriteLock;
+
 // Shared Tensors: SharedMatrix and SharedVector
 // Every matrix of the network (X, each Wℓ
 // , bℓ
@@ -25,9 +31,8 @@ public class SharedVector {
 
     private final long id = NEXT_ID.getAndIncrement();
     private final double[] vector;
-    private int readCount = 0;
-    private int writeCount = 0;
-    private int writeRequestCount = 0;
+    // Protects concurrent reads and exclusive writes per vector instance
+    private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
     
 
     public SharedVector(int length) {
@@ -60,46 +65,35 @@ public class SharedVector {
         vector[index] = value;
     }
 
-    public synchronized void readLock() {
-        while (writeCount > 0 || writeRequestCount > 0) {
-            try {
-                wait();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }
-        readCount++;
+    // Acquires shared read access; blocks if a writer holds or requests the lock
+    public void readLock() {
+        lock.readLock().lock();
     }
 
-    public synchronized void readUnlock() {
-        readCount--;
-            notifyAll();
-        
+    // Releases shared read access
+    public void readUnlock() {
+        lock.readLock().unlock();
     }
 
+    // Acquires exclusive write access after active readers and writers finish
     public void writeLock() {
-        writeRequestCount++;
-        while (readCount > 0 || writeCount > 0) {
-            try {
-                wait();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }
-        writeRequestCount--;
-        writeCount++;
+        lock.writeLock().lock();
     }
 
+    // Releases exclusive write access
     public void writeUnlock() {
-        writeCount--;
-        notifyAll();
-
+        lock.writeLock().unlock();
     }
 
     public double[] toArray() {
         double[] copy = new double[vector.length];
+        readLock();
+        try {
         for (int i = 0; i < vector.length; i++) {
             copy[i] = vector[i];
+        }
+        } finally {
+            readUnlock();
         }
         return copy;
     }
