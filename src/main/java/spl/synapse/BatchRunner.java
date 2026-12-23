@@ -6,6 +6,7 @@ import java.util.List;
 import parser.SchedulingLog;
 import parser.SynapseException;
 import scheduling.TiredExecutor;
+import spl.synapse.kernel.KernelTask;
 import spl.synapse.kernel.KernelType;
 import spl.synapse.kernel.Partitioner;
 import spl.synapse.kernel.UnitRange;
@@ -16,7 +17,7 @@ public final class BatchRunner {
     private final SchedulingLog log;
     private int epoch;
     private int step;
-
+    private int batch;
 
     public BatchRunner(TiredExecutor executor, int numThreads, SchedulingLog log) {
         this.executor = executor;
@@ -24,6 +25,7 @@ public final class BatchRunner {
         this.log = log;
         epoch = 0;
         step = 0;
+        batch = 0;
     }
 
     public void setPosition(int epoch, int step) {
@@ -33,10 +35,15 @@ public final class BatchRunner {
 
     public void run(KernelType kernel, String target, int units, UnitRange body)
             throws SynapseException, InterruptedException {
-        List<Runnable> tasks = new ArrayList<>(
-        Partitioner.split(units, numThreads, body));
-        
-        executor.submitAll(tasks);
+        List<KernelTask> tasks = new ArrayList<>(
+                Partitioner.split(units, numThreads, body));
+        //makes it runnable for submitting to executor
+        List<Runnable> runnableTasks = new ArrayList<>(tasks);
+        executor.submitAll(runnableTasks);
+       // List<KernelTask> completedTasks = new ArrayList<>(runnableTasks);
+        batch++;
+
+        log.tasks(batch, epoch, step, kernel, target, tasks);
 
     }
 }
