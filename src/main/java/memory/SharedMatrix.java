@@ -31,13 +31,13 @@ public class SharedMatrix {
 
     public SharedMatrix(double[][] matrix) {
         this.vectors = new SharedVector[matrix.length];
-        for (int i = 0; i < matrix[0].length; i++) {
+        for (int i = 0; i < matrix.length; i++) {
             vectors[i] = new SharedVector(matrix[i]);
         }
     }
 
     public SharedMatrix(SharedVector[] rows) {
-        this.vectors = rows.clone();
+        this.vectors = rows; // TODO: should this be copy or just assignment?
     }
 
     public SharedVector get(int index) {
@@ -60,27 +60,28 @@ public class SharedMatrix {
     }
 
     public SharedMatrix view(int from, int to) {
-        if (from < 0 || to > vectors.length || from >= to) {
+        if (from < 0 || to > vectors.length || from > to) {
             throw new IllegalArgumentException("Invalid view range");
         }
-        SharedVector[] viewVectors = new SharedVector[to - from];
-        for (int i = from; i < to; i++) {
+        SharedVector[] viewVectors = new SharedVector[to - from + 1];
+        for (int i = from; i <= to; i++) {
             viewVectors[i - from] = vectors[i];
         }
         return new SharedMatrix(viewVectors);
     }
-//chack if need th lock and if this is what the func do
+
+    // chack if need th lock and if this is what the func do
     public double[][] readRowMajor() {
         double[][] result = new double[length()][cols()];
-    for (int i = 0; i < vectors.length; i++) {
-        SharedVector row = vectors[i];
-        row.readLock();
-        try {
-            result[i] = row.toArray();
-        } finally {
-            row.readUnlock();
+        for (int i = 0; i < vectors.length; i++) {
+            SharedVector row = vectors[i];
+            row.readLock();
+            try {
+                result[i] = row.toArray();
+            } finally {
+                row.readUnlock();
+            }
         }
-    }
-    return result;
+        return result;
     }
 }

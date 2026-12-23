@@ -60,7 +60,7 @@ public class SharedVector {
         vector[index] = value;
     }
 
-    public void readLock() {
+    public synchronized void readLock() {
         while (writeCount > 0 || writeRequestCount > 0) {
             try {
                 wait();
@@ -71,7 +71,7 @@ public class SharedVector {
         readCount++;
     }
 
-    public void readUnlock() {
+    public synchronized void readUnlock() {
         readCount--;
             notifyAll();
         
