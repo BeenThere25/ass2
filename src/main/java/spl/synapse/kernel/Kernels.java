@@ -31,6 +31,8 @@ public final class Kernels {
                         sum += aRow.get(k) * wRows[k].get(j);
                     }
                     sum += biasRow.get(j);
+                    if (!Double.isFinite(sum))
+                        throw new ArithmeticException();
                     zRow.set(j, sum);
                 }
             }
@@ -47,6 +49,9 @@ public final class Kernels {
 
                 if (f.isElementwise()) {
                     for (int c = 0; c < cols; c++) {
+
+                        if (!Double.isFinite(f.apply(zRow.get(c))))
+                            throw new ArithmeticException();
                         aRow.set(c, f.apply(zRow.get(c)));
                     }
                 } else {
@@ -57,6 +62,10 @@ public final class Kernels {
                     }
                     Activation.softmaxRow(zVals, outVals);
                     for (int c = 0; c < cols; c++) {
+
+                        if (!Double.isFinite(outVals[c]))
+                            throw new ArithmeticException();
+
                         aRow.set(c, outVals[c]);
                     }
                 }
@@ -88,6 +97,10 @@ public final class Kernels {
                 double sumExp = sumExp(rowVector, max);
                 int targetClass = labels[offset + r];
                 double exampleLoss = (max + StrictMath.log(sumExp)) - rowVector.get(targetClass);
+
+                if (!Double.isFinite(exampleLoss))
+                    throw new ArithmeticException();
+
                 lossRow.set(0, exampleLoss);
             }
         };
@@ -124,6 +137,10 @@ public final class Kernels {
                 for (int j = 0; j < p.cols(); j++) {
                     double P = pRow.get(j);
                     double Y = (target == j) ? 1.0 : 0.0;
+
+                    if (!Double.isFinite((1.0 / B) * (P - Y)))
+                        throw new ArithmeticException();
+
                     gRow.set(j, (1.0 / B) * (P - Y));
                 }
             }
@@ -148,6 +165,10 @@ public final class Kernels {
                     for (int i = 0; i < P; i++) {
                         sum += aRows[i].get(r) * gRows[i].get(j);
                     }
+
+                    if (!Double.isFinite(sum))
+                        throw new ArithmeticException();
+
                     dWRow.set(j, sum);
                 }
             }
@@ -169,6 +190,10 @@ public final class Kernels {
                     for (int i = rowStart; i < rowEnd; i++) {
                         sum += g.get(i).get(j);
                     }
+
+                    if (!Double.isFinite(sum))
+                        throw new ArithmeticException();
+
                     blockRow.set(j, sum);
                 }
             }
@@ -186,6 +211,10 @@ public final class Kernels {
                 for (int b = 0; b < numBlocks; b++) {
                     sum += blocks.get(b).get(j);
                 }
+
+                if (!Double.isFinite(sum))
+                    throw new ArithmeticException();
+
                 dbRow.set(j, sum);
             }
         };
@@ -207,6 +236,10 @@ public final class Kernels {
                         sum += gRow.get(i) * w.get(j).get(i);
                     }
                     double derivative = fPrev.derivative(zPrevRow.get(j), aPrevRow.get(j));
+
+                    if (!Double.isFinite(sum * derivative))
+                        throw new ArithmeticException();
+
                     gPrevRow.set(j, sum * derivative);
                 }
             }
@@ -231,6 +264,10 @@ public final class Kernels {
                     SharedVector dbRow = db.get(0);
                     for (int j = 0; j < w.cols(); j++) {
                         double newVal = bRow.get(j) - learningRate * dbRow.get(j);
+
+                        if (!Double.isFinite(newVal))
+                            throw new ArithmeticException();
+
                         bRow.set(j, newVal);
                     }
                 }
@@ -251,6 +288,8 @@ public final class Kernels {
                 for (int i = rowStart; i < rowEnd; i++) {
                     sum += losses.get(i).get(0);
                 }
+                if (!Double.isFinite(sum))
+                    throw new ArithmeticException();
                 blockRow.set(0, sum);
             }
         };
@@ -267,6 +306,10 @@ public final class Kernels {
                 sum += blocks.get(b).get(0);
             }
             sum /= numExamples;
+
+            if (!Double.isFinite(sum))
+                throw new ArithmeticException();
+            
             epochLossRow.set(0, sum);
         };
     }

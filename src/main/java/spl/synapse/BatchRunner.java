@@ -39,11 +39,17 @@ public final class BatchRunner {
                 Partitioner.split(units, numThreads, body));
         //makes it runnable for submitting to executor
         List<Runnable> runnableTasks = new ArrayList<>(tasks);
-        executor.submitAll(runnableTasks);
-       // List<KernelTask> completedTasks = new ArrayList<>(runnableTasks);
         batch++;
+        try{
+        executor.submitAll(runnableTasks);
+        } catch (InterruptedException e) {
+            throw SynapseException.nonFinite(target);
+        }
+        finally{
+            log.tasks(batch, epoch, step, kernel, target, tasks);
+        }
 
-        log.tasks(batch, epoch, step, kernel, target, tasks);
-
+       // List<KernelTask> completedTasks = new ArrayList<>(runnableTasks);
+        
     }
 }

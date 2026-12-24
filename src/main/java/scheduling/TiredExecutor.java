@@ -2,6 +2,8 @@ package scheduling;
 
 import java.util.List;
 
+import parser.SynapseException;
+
 public class TiredExecutor {
     private final TiredThread[] workers;
 
@@ -36,7 +38,7 @@ public class TiredExecutor {
         }
 
         for (Runnable task : tasks) {
-            TiredThread freshestWorker = null;
+            TiredThread freshestWorker = null; 
 
             synchronized (this) {
                 while (idle.isEmpty() && batchError == null) {
