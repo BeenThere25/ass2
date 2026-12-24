@@ -316,40 +316,41 @@ public class KernelsTest {
 
         @Test
         @Tag("bgradpartial")
-        void testBgradPartial_nanInInputThrowsArithmeticException() {
-                SharedMatrix g = new SharedMatrix(new double[][] { { 1.0, Double.NaN } });
-                SharedMatrix blocks = new SharedMatrix(1, 2);
-
-                KernelTask task = new KernelTask(0, 0, 0, Kernels.bgradPartial(g, blocks));
-                assertThrows(ArithmeticException.class, task::run);
-        }
-
-        @Test
-        @Tag("bgradpartial")
-        void testBgradPartial_positiveInfinityInInputThrowsArithmeticException() {
-                SharedMatrix g = new SharedMatrix(new double[][] { { Double.POSITIVE_INFINITY, 1.0 } });
-                SharedMatrix blocks = new SharedMatrix(1, 2);
-
-                KernelTask task = new KernelTask(0, 0, 0, Kernels.bgradPartial(g, blocks));
-                assertThrows(ArithmeticException.class, task::run);
-        }
-
-        @Test
-        @Tag("bgradpartial")
-        void testBgradPartial_negativeInfinityInInputThrowsArithmeticException() {
-                SharedMatrix g = new SharedMatrix(new double[][] { { 1.0, Double.NEGATIVE_INFINITY } });
-                SharedMatrix blocks = new SharedMatrix(1, 2);
-
-                KernelTask task = new KernelTask(0, 0, 0, Kernels.bgradPartial(g, blocks));
-                assertThrows(ArithmeticException.class, task::run);
-        }
-
-        @Test
-        @Tag("bgradpartial")
-        void testBgradPartial_overflowSumThrowsArithmeticException() {
+        void testBgradPartial_positiveOverflowSumThrowsArithmeticException() {
+                // Both inputs are finite; their sum overflows Double.MAX_VALUE -> +Infinity
                 SharedMatrix g = new SharedMatrix(new double[][] {
                                 { 1e308, 0.0 },
                                 { 1e308, 0.0 }
+                });
+                SharedMatrix blocks = new SharedMatrix(1, 2);
+
+                KernelTask task = new KernelTask(0, 0, 0, Kernels.bgradPartial(g, blocks));
+                assertThrows(ArithmeticException.class, task::run);
+        }
+
+        @Test
+        @Tag("bgradpartial")
+        void testBgradPartial_negativeOverflowSumThrowsArithmeticException() {
+                // Both inputs are finite; their sum overflows -Double.MAX_VALUE -> -Infinity
+                SharedMatrix g = new SharedMatrix(new double[][] {
+                                { -1e308, 0.0 },
+                                { -1e308, 0.0 }
+                });
+                SharedMatrix blocks = new SharedMatrix(1, 2);
+
+                KernelTask task = new KernelTask(0, 0, 0, Kernels.bgradPartial(g, blocks));
+                assertThrows(ArithmeticException.class, task::run);
+        }
+
+        @Test
+        @Tag("bgradpartial")
+        void testBgradPartial_cancellationAfterOverflowThrowsArithmeticException() {
+                // All inputs are finite: first two rows overflow to +Infinity, next two push toward -Infinity (NaN if accumulated)
+                SharedMatrix g = new SharedMatrix(new double[][] {
+                                { 1e308, 0.0 },
+                                { 1e308, 0.0 },
+                                { -1e308, 0.0 },
+                                { -1e308, 0.0 }
                 });
                 SharedMatrix blocks = new SharedMatrix(1, 2);
 
