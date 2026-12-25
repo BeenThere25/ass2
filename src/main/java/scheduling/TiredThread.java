@@ -77,7 +77,6 @@ public class TiredThread extends Thread implements Comparable<TiredThread> {
             }
 
             if (taskToRun == POISON_PILL) {
-                //alive=false;
                 return;
             }
 

@@ -14,9 +14,7 @@ public class TiredExecutor {
     private volatile boolean isShutdown = false;
 
     private volatile Throwable batchError = null;
-    // need to check if ia added this
-    // private static final Runnable POISON_PILL = () -> {
-    // };
+   
 
     public TiredExecutor(int numThreads) {
         if (numThreads <= 0) {
