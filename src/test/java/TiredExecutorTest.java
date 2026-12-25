@@ -77,7 +77,7 @@ public class TiredExecutorTest {
         });
     }
 
-    @Test
+  @Test
     void testSubmitAllAfterErrorStillAllowsShutdown() {
         assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
             TiredExecutor executor = new TiredExecutor(2);
@@ -86,12 +86,15 @@ public class TiredExecutorTest {
                 List<Runnable> tasks = new ArrayList<>();
                 tasks.add(() -> {
                     runs.incrementAndGet();
-                    throw new RuntimeException("simulated task failure");
+                    throw new ArithmeticException("simulated arithmetic failure");
                 });
-                tasks.add(runs::incrementAndGet);
+                for (int i = 1; i < 10; i++) {
+                    tasks.add(runs::incrementAndGet);
+                }
 
-                executor.submitAll(tasks);
-                assertEquals(2, runs.get());
+                assertThrows(ArithmeticException.class, () -> executor.submitAll(tasks));
+                assertTrue(runs.get() >= 1);
+                assertTrue(runs.get() < tasks.size());
             } finally {
                 executor.shutdown();
             }
