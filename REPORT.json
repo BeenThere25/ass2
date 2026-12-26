@@ -1,17 +1,17 @@
 {
   "machine": {
-    "cpu": "<CPU model>",
-    "cores": "<number>",
-    "os": "<operating system>",
-    "java": "<java -version>"
+    "cpu": " 11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "cores": "8",
+    "os": "Ubuntu 24.04.5 LTS",
+    "java": "1.8.0_514"
   },
   "runs": [
-    { "threads": 1, "seconds": "<time>", "speedup": 1, "fairness": "<score>" },
-    { "threads": 2, "seconds": "<time>", "speedup": "<x>", "fairness": "<score>" },
-    { "threads": 4, "seconds": "<time>", "speedup": "<x>", "fairness": "<score>" },
-    { "threads": 8, "seconds": "<time>", "speedup": "<x>", "fairness": "<score>" }
-  ],
-  "speedupExplanation": "<text>",
+  { "threads": 1, "seconds": 36.183941, "speedup": 1.0, "fairness": 0 },
+  { "threads": 2, "seconds": 22.319265, "speedup": 1.6212, "fairness": 1.735766e+19 },
+  { "threads": 4, "seconds": 17.668232, "speedup": 2.048, "fairness": 3.240758e+19 },
+  { "threads": 8, "seconds": 15.13157, "speedup": 2.3913, "fairness": 6.997737e+18 }
+],
+  "speedupExplanation": "The workers are idle when there are no more tasks to give then in the current batch. The number of tasks (and by turn the size of the input/ the number of units a task is divided to) limits the speedup.",
   "determinism": "The output is deterministic because there is no part in the exececution where 2 threads write to the same cell in a matrix at the same time, and reading is always done from resources that don't change in this step. The division into mini-batches makes sure that in no step of the training does a calculation is performed on the same element. SubmitAll waits for the tasks to return before continuing, and so you never touch a value while it is changing.  ",
   "visibility": "The SubmitAll method waits for all tasks to finish before starting the next batch.",
   "raceCondition": {
@@ -20,5 +20,5 @@
     "interleaving": "Without the synchronized block in line 60, the main thread that calls submitAll() could have read (pending > 0) and enter into the loop, and before reaching the wait(), a finishing task could have updated pending (pending--) and notifyAll(), without the main thread waiting yet. The main thread enters a blocked state until another thread finishes or it remains blocked forever."
   },
   "sharedTensors": "Due to the happens-before relations between batches, as detailed in the previous entries, no element is being read in a batch where it is also written and vice versa.",
-  "shutdownAndCancellation": "<text>"
+  "shutdownAndCancellation": "shutdown() does not hold a lock that workers need in order to exit or complete their current task, and any join() happens outside locks held by workers or submitAll(). Idle workers stay idle when the batch is canceled and can be used normally in the next batch."
 }
