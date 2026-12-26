@@ -63,8 +63,6 @@ public final class SchedulingLog implements Closeable {
             return;
         }
         
-        //TODO
-        //just to make sure that the task sorted by their id it  not necessary
         // Copy before sorting so the caller's list order is not mutated
         List<KernelTask> sorted = new ArrayList<>(tasks);
         sorted.sort(Comparator.comparingInt(KernelTask::getIndex));
@@ -101,8 +99,6 @@ public final class SchedulingLog implements Closeable {
             return;
         }
 
-        //TODO
-        //just to make sure that the workers are not null and sorted by their id it  not necessary
         // Drop null slots and order workers deterministically by ID
         List<TiredThread> sorted = new ArrayList<>();
         for (TiredThread w : workers) {
