@@ -16,8 +16,8 @@
   "visibility": "The SubmitAll method waits for all tasks to finish before starting the next batch.",
   "raceCondition": {
     "file": "/workspace/src/main/java/scheduling/TiredExecutor.java",
-    "line": "52", //TODO: check id still line 52 after finishing everything else
-    "interleaving": "Without the synchronized block in line 52, the main thread that calls submitAll() could have read (pending > 0) and enter into the loop, and before reaching the wait(), a finishing task could have updated pending (pending--) and notifyAll(), without the main thread waiting yet. The main thread enters a blocked state until another thread finishes or it remains blocked forever."
+    "line": "60",
+    "interleaving": "Without the synchronized block in line 60, the main thread that calls submitAll() could have read (pending > 0) and enter into the loop, and before reaching the wait(), a finishing task could have updated pending (pending--) and notifyAll(), without the main thread waiting yet. The main thread enters a blocked state until another thread finishes or it remains blocked forever."
   },
   "sharedTensors": "Due to the happens-before relations between batches, as detailed in the previous entries, no element is being read in a batch where it is also written and vice versa.",
   "shutdownAndCancellation": "<text>"

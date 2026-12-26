@@ -1,15 +1,12 @@
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import memory.SharedMatrix;
+import parser.NumberFormatter;
 import spl.synapse.Activation;
 import spl.synapse.kernel.KernelTask;
 import spl.synapse.kernel.Kernels;
@@ -23,8 +20,7 @@ public class KernelsTest {
                 double[][] ret = new double[matrix.length][matrix[0].length];
                 for (int i = 0; i < matrix.length; i++) {
                         for (int j = 0; j < matrix[0].length; j++) {
-                                ret[i][j] = BigDecimal.valueOf(matrix[i][j]).setScale(6, RoundingMode.HALF_UP)
-                                                .stripTrailingZeros().doubleValue();
+                                ret[i][j] = Double.valueOf(NumberFormatter.format(ret[i][j]));
                         }
                 }
                 return ret;
@@ -345,7 +341,8 @@ public class KernelsTest {
         @Test
         @Tag("bgradpartial")
         void testBgradPartial_cancellationAfterOverflowThrowsArithmeticException() {
-                // All inputs are finite: first two rows overflow to +Infinity, next two push toward -Infinity (NaN if accumulated)
+                // All inputs are finite: first two rows overflow to +Infinity, next two push
+                // toward -Infinity (NaN if accumulated)
                 SharedMatrix g = new SharedMatrix(new double[][] {
                                 { 1e308, 0.0 },
                                 { 1e308, 0.0 },

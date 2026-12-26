@@ -2,8 +2,6 @@ package scheduling;
 
 import java.util.List;
 
-import parser.SynapseException;
-
 public class TiredExecutor {
     private final TiredThread[] workers;
 
