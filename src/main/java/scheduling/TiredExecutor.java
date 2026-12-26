@@ -14,7 +14,6 @@ public class TiredExecutor {
     private volatile boolean isShutdown = false;
 
     private volatile Throwable batchError = null;
-   
 
     public TiredExecutor(int numThreads) {
         if (numThreads <= 0) {
@@ -36,7 +35,7 @@ public class TiredExecutor {
         }
 
         for (Runnable task : tasks) {
-            TiredThread freshestWorker = null; 
+            TiredThread freshestWorker = null;
 
             synchronized (this) {
                 while (idle.isEmpty() && batchError == null) {
@@ -62,8 +61,15 @@ public class TiredExecutor {
             while (pending > 0) {
                 wait();
             }
+            
             if (batchError != null) {
-                throw (ArithmeticException) batchError;
+                if (batchError instanceof ArithmeticException) {
+                    throw (ArithmeticException) batchError;
+                }
+                if (batchError instanceof RuntimeException) {
+                    throw (RuntimeException) batchError;
+                }
+                throw new RuntimeException(batchError);
             }
         }
     }
