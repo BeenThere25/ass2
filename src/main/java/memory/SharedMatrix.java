@@ -37,7 +37,7 @@ public class SharedMatrix {
     }
 
     public SharedMatrix(SharedVector[] rows) {
-        this.vectors = rows; // TODO: should this be copy or just assignment?
+        this.vectors = rows; 
     }
 
     public SharedVector get(int index) {
