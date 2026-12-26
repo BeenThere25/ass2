@@ -1,6 +1,5 @@
-
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -10,6 +9,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.function.Executable;
 
 import scheduling.TiredExecutor;
 import scheduling.TiredThread;
@@ -17,7 +17,6 @@ import scheduling.TiredThread;
 public class TiredExecutorTest {
 
     // Helper runnable that increments a shared counter when executed by a worker thread.
-   
     private static final class CountingTask implements Runnable {
         private final AtomicInteger counter;
 
@@ -30,8 +29,6 @@ public class TiredExecutorTest {
             counter.incrementAndGet();
         }
     }
-
-   
 
     /**
      * Normal execution and pool-size boundary: submitAll dispatches a batch larger
@@ -59,7 +56,6 @@ public class TiredExecutorTest {
             assertEquals(taskCount, completedCount.get(),
                     "Every submitted task must finish before submitAll returns");
         } finally {
-            
             executor.shutdown();
         }
     }
@@ -75,9 +71,9 @@ public class TiredExecutorTest {
     void testSubmitAllEmptyBatchCompletesImmediately() throws InterruptedException {
         TiredExecutor executor = new TiredExecutor(2);
         try {
-            //submitAll with an empty list should return immediately without throwing exceptions
+            // submitAll with an empty list should return immediately without throwing exceptions
             executor.submitAll(Collections.<Runnable>emptyList());
-            //chaking if the test completes without throwing exceptions or hanging
+            // checking if the test completes without throwing exceptions or hanging
             assertTrue(true);
         } finally {
             executor.shutdown();
@@ -118,6 +114,86 @@ public class TiredExecutorTest {
     }
 
     /**
+     * Error recovery: when a task throws ArithmeticException, submitAll propagates it
+     * and leaves the executor usable for subsequent batches with no leftover error state.
+     */
+    @Test
+    @Timeout(5)
+    void testExecutorRemainsUsableAfterError() throws InterruptedException {
+        TiredExecutor executor = new TiredExecutor(2);
+        try {
+            final AtomicInteger completedCount = new AtomicInteger(0);
+            final List<Runnable> failingBatch = new ArrayList<Runnable>();
+            failingBatch.add(new Runnable() {
+                @Override
+                public void run() {
+                    throw new ArithmeticException("simulated overflow");
+                }
+            });
+            failingBatch.add(new CountingTask(completedCount));
+
+            assertThrows(ArithmeticException.class, new Executable() {
+                @Override
+                public void execute() throws Throwable {
+                    executor.submitAll(failingBatch);
+                }
+            });
+
+            // Follow-up batch must execute every task cleanly.
+            AtomicInteger followUpCount = new AtomicInteger(0);
+            List<Runnable> goodBatch = new ArrayList<Runnable>();
+            for (int i = 0; i < 8; i++) {
+                goodBatch.add(new CountingTask(followUpCount));
+            }
+
+            executor.submitAll(goodBatch);
+            assertEquals(8, followUpCount.get(),
+                    "Executor must remain usable for subsequent batches after an error");
+        } finally {
+            executor.shutdown();
+        }
+    }
+
+    /**
+     * Cancellation on error: with a single worker, once the first task throws
+     * ArithmeticException, submitAll must stop dispatching remaining tasks in the batch.
+     */
+    @Test
+    @Timeout(5)
+    void testExecutorStopsDispatchingAfterArithmeticException() throws InterruptedException {
+        TiredExecutor executor = new TiredExecutor(1);
+        try {
+            final AtomicInteger completedBeforeFailure = new AtomicInteger(0);
+            final AtomicInteger dispatchedAfterFailure = new AtomicInteger(0);
+
+            final List<Runnable> tasks = new ArrayList<Runnable>();
+            tasks.add(new Runnable() {
+                @Override
+                public void run() {
+                    completedBeforeFailure.incrementAndGet();
+                    throw new ArithmeticException("boom");
+                }
+            });
+            for (int i = 0; i < 3; i++) {
+                tasks.add(new CountingTask(dispatchedAfterFailure));
+            }
+
+            assertThrows(ArithmeticException.class, new Executable() {
+                @Override
+                public void execute() throws Throwable {
+                    executor.submitAll(tasks);
+                }
+            });
+
+            assertEquals(1, completedBeforeFailure.get(), "First task should have executed");
+            assertEquals(0, dispatchedAfterFailure.get(),
+                    "Remaining tasks must not be dispatched after ArithmeticException");
+        } finally {
+            executor.shutdown();
+        }
+    }
+
+    /**
      * Shutdown and idempotency: shutdown() delivers poison pills, waits for all
      * workers to reach TERMINATED, and calling it again has no further effect.
      */
@@ -128,7 +204,7 @@ public class TiredExecutorTest {
 
         // First shutdown sends poison pills and waits until workers terminate.
         executor.shutdown();
-        
+
         executor.shutdown();
 
         TiredThread[] workers = executor.getWorkers();
@@ -150,7 +226,7 @@ public class TiredExecutorTest {
         TiredExecutor executor = new TiredExecutor(2);
         executor.shutdown();
 
-      AtomicInteger executedAfterShutdown = new AtomicInteger(0);
+        AtomicInteger executedAfterShutdown = new AtomicInteger(0);
         List<Runnable> tasks = new ArrayList<Runnable>();
         tasks.add(new CountingTask(executedAfterShutdown));
 
