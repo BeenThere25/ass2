@@ -257,6 +257,9 @@ public final class Kernels {
                     SharedVector dWRow = dW.get(r);
                     for (int j = 0; j < w.cols(); j++) {
                         double newVal = wRow.get(j) - learningRate * dWRow.get(j);
+                        if (!Double.isFinite(newVal)) {
+                            throw new ArithmeticException();
+                        }
                         wRow.set(j, newVal);
                     }
                 } else {
@@ -265,8 +268,9 @@ public final class Kernels {
                     for (int j = 0; j < w.cols(); j++) {
                         double newVal = bRow.get(j) - learningRate * dbRow.get(j);
 
-                        if (!Double.isFinite(newVal))
+                        if (!Double.isFinite(newVal)) {
                             throw new ArithmeticException();
+                        }
 
                         bRow.set(j, newVal);
                     }
@@ -307,9 +311,10 @@ public final class Kernels {
             }
             sum /= numExamples;
 
-            if (!Double.isFinite(sum))
+            if (!Double.isFinite(sum)) {
                 throw new ArithmeticException();
-            
+            }
+
             epochLossRow.set(0, sum);
         };
     }
