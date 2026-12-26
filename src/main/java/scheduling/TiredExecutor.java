@@ -47,7 +47,7 @@ public class TiredExecutor {
                 }
 
                 for (TiredThread worker : idle) {
-                    if (freshestWorker == null || worker.getFatigue() < freshestWorker.getFatigue()) {
+                    if (freshestWorker==null || freshestWorker.compareTo(worker)>0) {
                         freshestWorker = worker;
                     }
                 }
