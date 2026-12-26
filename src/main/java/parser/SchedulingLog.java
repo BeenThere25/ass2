@@ -15,9 +15,6 @@ import java.util.List;
 // --- Added imports ---
 // Buffered character stream for writing CSV output efficiently
 import java.io.BufferedWriter;
-// Exact decimal rounding and formatting for fairness and fatigue metrics
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 // UTF-8 encoding constant for opening the log file
 import java.nio.charset.StandardCharsets;
 // Directory creation and buffered writer factory methods
@@ -67,7 +64,6 @@ public final class SchedulingLog implements Closeable {
         List<KernelTask> sorted = new ArrayList<>(tasks);
         sorted.sort(Comparator.comparingInt(KernelTask::getIndex));
 
-    
         try {
             for (KernelTask t : sorted) {
                 // Skip tasks that were cancelled or never executed
@@ -109,7 +105,6 @@ public final class SchedulingLog implements Closeable {
         sorted.sort(Comparator.comparingInt(TiredThread::getWorkerId));
         workerRows.clear();
 
-
         if (sorted.isEmpty()) {
             formattedFairness = "0";
             return;
@@ -134,12 +129,12 @@ public final class SchedulingLog implements Closeable {
 
             // Matches TiredThread's getTimeUsed() and getTimeIdle() accessors
             workerRows.add(w.getWorkerId() + ","
-                    + formatNumber(fatigues[i]) + ","
+                    + NumberFormatter.format(fatigues[i]) + ","
                     + w.getTimeUsed() + ","
                     + w.getTimeIdle());
         }
 
-        formattedFairness = formatNumber(sumSqDiff);
+        formattedFairness = NumberFormatter.format(sumSqDiff);
     }
 
     // Writes the buffered worker summary and closes the log file
@@ -170,24 +165,6 @@ public final class SchedulingLog implements Closeable {
 
     // Formats floating-point metrics with half-up scale 6, no exponent, no trailing
     // zeros, and never "-0"
-    //by the needed format that is used in the report and the csv file
+    // by the needed format that is used in the report and the csv file
 
-    static String formatNumber(double value) {
-        if (!Double.isFinite(value)) {
-            return "0";
-        }
-
-        // Converts the double to BigDecimal and rounds to 6 decimal places using HALF_UP
-        BigDecimal scaled = BigDecimal.valueOf(value)
-                .setScale(6, RoundingMode.HALF_UP);
-
-        // Guard against "-0" or "0.000000" after stripping trailing zeros
-        if (scaled.compareTo(BigDecimal.ZERO) == 0) {
-            return "0";
-        }
-
-        return scaled.stripTrailingZeros().toPlainString();
-    }
-
-  
 }
