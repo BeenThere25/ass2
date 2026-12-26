@@ -12,7 +12,6 @@ public class TiredExecutor {
     private volatile boolean isShutdown = false;
 
     private volatile Throwable batchError = null;
-   
 
     public TiredExecutor(int numThreads) {
         if (numThreads <= 0) {
@@ -34,7 +33,7 @@ public class TiredExecutor {
         }
 
         for (Runnable task : tasks) {
-            TiredThread freshestWorker = null; 
+            TiredThread freshestWorker = null;
 
             synchronized (this) {
                 while (idle.isEmpty() && batchError == null) {
@@ -45,7 +44,7 @@ public class TiredExecutor {
                 }
 
                 for (TiredThread worker : idle) {
-                    if (freshestWorker==null || freshestWorker.compareTo(worker)>0) {
+                    if (freshestWorker == null || freshestWorker.compareTo(worker) > 0) {
                         freshestWorker = worker;
                     }
                 }
