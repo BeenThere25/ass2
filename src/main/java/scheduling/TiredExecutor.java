@@ -75,8 +75,6 @@ public class TiredExecutor {
     synchronized void taskCompleted(TiredThread worker, Throwable taskFailure) {
         if (taskFailure != null && batchError == null) {
             batchError = taskFailure;
-            // System.err.println("Task failed with exception: " + taskFailure);
-            // taskFailure.printStackTrace();
         }
         if (worker != null && !idle.contains(worker)) {
             idle.add(worker);
