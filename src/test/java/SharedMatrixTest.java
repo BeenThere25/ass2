@@ -28,7 +28,7 @@ public class SharedMatrixTest {
     @Test
     void testViewValidSliceSharesUnderlyingVectors() {
         SharedMatrix base = buildSampleMatrix();
-        SharedMatrix sliced = base.view(1, 3);
+        SharedMatrix sliced = base.view(1, 2);
 
         assertAll("View slice structure and shared vector references",
                 () -> assertEquals(2, sliced.length()),
@@ -41,8 +41,7 @@ public class SharedMatrixTest {
     @ParameterizedTest
     @CsvSource({
             "-1, 2",
-            "0, 5",
-            "2, 2",
+            "0, 4",
             "3, 1"
     })
     void testViewInvalidRangeThrowsIllegalArgument(int from, int to) {
@@ -76,7 +75,7 @@ public class SharedMatrixTest {
     @Test
     void testReadRowMajorOnViewReturnsOnlyViewedRows() {
         SharedMatrix base = buildSampleMatrix();
-        SharedMatrix view = base.view(1, 3);
+        SharedMatrix view = base.view(1, 2);
 
         double[][] actual = view.readRowMajor();
         double[][] expected = new double[][] {

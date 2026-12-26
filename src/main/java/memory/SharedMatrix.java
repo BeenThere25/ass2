@@ -37,7 +37,7 @@ public class SharedMatrix {
     }
 
     public SharedMatrix(SharedVector[] rows) {
-        this.vectors = rows; // TODO: should this be copy or just assignment?
+        this.vectors = rows; 
     }
 
     public SharedVector get(int index) {
@@ -60,7 +60,7 @@ public class SharedMatrix {
     }
 
     public SharedMatrix view(int from, int to) {
-        if (from < 0 || to > vectors.length || from > to) {
+        if (from < 0 || to >= vectors.length || from > to) {
             throw new IllegalArgumentException("Invalid view range");
         }
         SharedVector[] viewVectors = new SharedVector[to - from + 1];

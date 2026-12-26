@@ -84,20 +84,15 @@ public final class Validator {
                 throw SynapseException.trainRequiresSoftmax(layersJson.size() - 1);
             }
 
-            if (!(json.get("learningRate").isNumber() && json.get("learningRate").asDouble() > 0)) {
+            JsonNode lrNode = json.get("learningRate");
+            if (!lrNode.isNumber() || !Double.isFinite(lrNode.asDouble()) || lrNode.asDouble() <= 0) {
                 throw SynapseException.badHyperParameter("learningRate");
             }
-            double learningRate = json.get("learningRate").asDouble();
 
-            if (!(json.get("epochs").isIntegralNumber() && json.get("epochs").asInt() >= 1)) {
-                throw SynapseException.badHyperParameter("epochs");
-            }
-            int epochs = json.get("epochs").asInt();
+            double learningRate = lrNode.asDouble();
 
-            if (!(json.get("batchSize").isIntegralNumber() && json.get("batchSize").asInt() >= 1)) {
-                throw SynapseException.badHyperParameter("batchSize");
-            }
-            int batchSize = json.get("batchSize").asInt();
+            int epochs = readPositiveInt(json, "epochs");
+            int batchSize = readPositiveInt(json, "batchSize");
 
             int[] labels = initLabels(json);
 
@@ -107,7 +102,24 @@ public final class Validator {
         return InputSpec.forInference(layers, inputs);
     }
 
+    private static int readPositiveInt(JsonNode json, String field) throws SynapseException {
+        JsonNode node = json.get(field);
+        if (node == null || !node.isIntegralNumber() || !node.canConvertToInt()) {
+            throw SynapseException.badHyperParameter(field);
+        }
+        int value = node.asInt();
+        if (value < 1) {
+            throw SynapseException.badHyperParameter(field);
+        }
+        return value;
+    }
+
     private static int[] initLabels(JsonNode json) throws SynapseException {
+        JsonNode labelsNode = json.get("labels");
+        if (labelsNode == null || !labelsNode.isArray()) {
+            throw SynapseException.labelsMismatch();
+        }
+
         ArrayNode labelsJson = (ArrayNode) json.get("labels");
         ArrayNode layersJson = (ArrayNode) json.get("layers");
         if (labelsJson.size() != json.get("inputs").size()) {

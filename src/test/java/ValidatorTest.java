@@ -1,7 +1,5 @@
 
 import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -10,7 +8,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.Assertions;
@@ -42,7 +39,7 @@ public class ValidatorTest {
     Path tempDir;
 
     private ObjectNode loadBaseJson(Mode mode) throws IOException {
-        String resourcePath = mode == Mode.TRAIN ? "/valid_train2.json"
+        String resourcePath = mode == Mode.TRAIN ? "/valid_train.json"
                 : "/valid_infer.json";
         try (InputStream in = ValidatorTest.class.getResourceAsStream(resourcePath)) {
             if (in == null) {

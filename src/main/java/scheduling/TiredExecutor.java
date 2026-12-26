@@ -10,9 +10,8 @@ public class TiredExecutor {
     private int pending;
 
     private volatile boolean isShutdown = false;
-//need to check if  ia added this 
-    // private static final Runnable POISON_PILL = () -> {
-    // };
+
+    private volatile Throwable batchError = null;
 
     public TiredExecutor(int numThreads) {
         if (numThreads <= 0) {
@@ -27,16 +26,23 @@ public class TiredExecutor {
         }
         pending = 0;
     }
-//TODO
+
     public void submitAll(List<Runnable> tasks) throws InterruptedException {
+        synchronized (this) {
+            batchError = null;
+        }
+
         for (Runnable task : tasks) {
             TiredThread freshestWorker = null;
 
             synchronized (this) {
-                while (idle.isEmpty()) {
+                while (idle.isEmpty() && batchError == null) {
                     wait();
                 }
-            
+                if (batchError != null) {
+                    break;
+                }
+
                 for (TiredThread worker : idle) {
                     if (freshestWorker == null || worker.getFatigue() < freshestWorker.getFatigue()) {
                         freshestWorker = worker;
@@ -47,19 +53,28 @@ public class TiredExecutor {
                 pending++;
             }
             freshestWorker.newTask(task);
-            
+
         }
-        synchronized (this) { 
+        synchronized (this) {
             while (pending > 0) {
                 wait();
+            }
+            
+            if (batchError != null) {
+                if (batchError instanceof ArithmeticException) {
+                    throw (ArithmeticException) batchError;
+                }
+                if (batchError instanceof RuntimeException) {
+                    throw (RuntimeException) batchError;
+                }
+                throw new RuntimeException(batchError);
             }
         }
     }
 
     synchronized void taskCompleted(TiredThread worker, Throwable taskFailure) {
-        if (taskFailure != null) {
-            System.err.println("Task failed with exception: " + taskFailure);
-            taskFailure.printStackTrace();
+        if (taskFailure != null && batchError == null) {
+            batchError = taskFailure;
         }
         if (worker != null && !idle.contains(worker)) {
             idle.add(worker);
@@ -76,7 +91,6 @@ public class TiredExecutor {
     // shutdown() must wait
     // until all workers have terminated, and calling it more than once must have no
     // further effect.
-//TODO
     public void shutdown() throws InterruptedException {
         synchronized (this) {
             if (isShutdown) {
@@ -87,10 +101,9 @@ public class TiredExecutor {
 
         for (TiredThread worker : workers) {
             worker.shutdown();
-        
+
         }
 
-        
     }
 
     public TiredThread[] getWorkers() {

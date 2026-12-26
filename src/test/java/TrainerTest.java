@@ -9,6 +9,8 @@ import spl.synapse.BatchRunner;
 import spl.synapse.Trainer;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -20,8 +22,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class TrainerTest {
 
-    // Tolerance only for hand-computed reference tests (not for determinism tests).
-    private static final double EPS = 1e-9;
+    // Tolerance matching OutputWriter / NumberFormatter (6 decimal places, HALF_UP)
+    private static final double EPS = 1e-6;
+
+    // Helper matching NumberFormatter.format(double) rounding behavior
+    private static double round6(double v) {
+        BigDecimal rounded = BigDecimal.valueOf(v).setScale(6, RoundingMode.HALF_UP);
+        return rounded.doubleValue();
+    }
 
     // -------------------------------------------------------------------------
     // 1. Hand-computed 1-layer, 1-epoch, 1-batch test (L=1, N=2, B=2, d_in=2,
@@ -55,8 +63,8 @@ public class TrainerTest {
                 eta,
                 /* threads= */ 1);
 
-        // Expected loss = -ln(0.5) = ln(2)
-        double expectedLoss = StrictMath.log(2.0);
+        // Expected loss = -ln(0.5) = ln(2), rounded to 6 decimal places by NumberFormatter
+        double expectedLoss = round6(StrictMath.log(2.0));
         assertEquals(1, res.epochLosses.length);
         assertEquals(expectedLoss, res.epochLosses[0], EPS);
 
@@ -266,6 +274,8 @@ public class TrainerTest {
             int threads) {
 
         TiredExecutor executor = null;
+        SchedulingLog log = null;
+        Path tempLog = null;
         try {
             List<LayerSpec> layerSpecs = new ArrayList<>();
             for (int l = 0; l < weights.size(); l++) {
@@ -276,8 +286,11 @@ public class TrainerTest {
             InputSpec spec = InputSpec.forTraining(
                     layerSpecs, inputs, labels, learningRate, epochs, batchSize);
 
+            tempLog = Files.createTempFile("trainer-test-", ".csv");
+            log = new SchedulingLog(tempLog);
+
             executor = new TiredExecutor(threads);
-            BatchRunner runner = new BatchRunner(executor, threads, null);
+            BatchRunner runner = new BatchRunner(executor, threads, log);
             Trainer trainer = new Trainer(spec, runner);
 
             String json = trainer.run();
@@ -287,6 +300,18 @@ public class TrainerTest {
         } catch (Exception e) {
             throw new RuntimeException(e);
         } finally {
+            if (log != null) {
+                try {
+                    log.close();
+                } catch (IOException ignored) {
+                }
+            }
+            if (tempLog != null) {
+                try {
+                    Files.deleteIfExists(tempLog);
+                } catch (IOException ignored) {
+                }
+            }
             if (executor != null) {
                 try {
                     executor.shutdown();

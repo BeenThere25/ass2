@@ -49,14 +49,20 @@ public class TiredThread extends Thread implements Comparable<TiredThread> {
     }
 
     public void newTask(Runnable task) throws InterruptedException {
+        if(alive == false) {
+            throw new IllegalStateException("Thread is not alive");
+        }
         busy = true;
         handoff.put(task);
     }
 
     public void shutdown() throws InterruptedException {
+        if(alive == false) {
+            throw new IllegalStateException("Thread is not alive");
+        }
         alive = false;
         handoff.put(POISON_PILL);
-        join();//check if needed
+        join();
     }
 
     @Override
